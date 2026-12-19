@@ -192,8 +192,20 @@ class CourseRatingService extends GetxService {
     return 0;
   }
 
+  /// الدورة وصلت بكل ما يكمّله هذا الكاش: عدد تقييماتها (فتقييمها هو تقييمها لا تقييم المعهد)، واسم
+  /// معهدها ومدينته، واسم تصنيفها. الخادم يرسلها كلها اليوم مع كل دورة.
+  @visibleForTesting
+  static bool isComplete(CourseModel course) =>
+      course.reviewsCount != null &&
+      (course.instituteId == null ||
+          ((course.instituteAr.isNotEmpty || course.instituteEn.isNotEmpty) && course.instituteCity != null)) &&
+      (course.categoryId == null || (course.categoryName ?? '').isNotEmpty);
+
   Future<List<CourseModel>> enrich(List<CourseModel> courses) async {
     if (courses.isEmpty) return courses;
+    // لا شيء ينقص: لا تُطلب المعاهد والمدن والتصنيفات. كانت تُطلب مع كل قائمة دورات وتجدَّد كل نصف
+    // ساعة، فتزيد الطلبات المتزامنة على الاستضافة (حد 20 اتصالاً في الثانية) بلا أي تغيير في المعروض.
+    if (courses.every(isComplete)) return courses;
 
     try {
       await _ensureLoaded().timeout(maxWait);
