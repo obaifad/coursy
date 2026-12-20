@@ -63,11 +63,6 @@ class NotificationsView extends GetView<NotificationsController> {
                       icon: const Icon(Icons.done_all_rounded),
                     );
                   }),
-                  IconButton(
-                    tooltip: 'refresh'.tr,
-                    onPressed: controller.loadNotifications,
-                    icon: const Icon(Icons.refresh_rounded),
-                  ),
                   SizedBox(width: AppLayout.horizontalPage(context) - 8),
                 ],
               ),

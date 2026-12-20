@@ -99,7 +99,7 @@ abstract final class RemoteNotificationSync {
 
   static Future<void> _refreshNotifications() async {
     if (!Get.isRegistered<NotificationsController>()) return;
-    await Get.find<NotificationsController>().loadNotifications();
+    await Get.find<NotificationsController>().onPushReceived();
   }
 
   static String? _readString(Map<String, dynamic> data, List<String> keys) {

@@ -41,6 +41,8 @@ class ApiClient extends GetxService {
     ApiEndpoints.instructors,
     ApiEndpoints.studentEnrollments,
     ApiEndpoints.studentSuggestedCourses,
+    // الصفحة الأولى فقط: تظهر فوراً عند فتح الإشعارات حتى بعد إغلاق التطبيق (تُمسح مع بيانات الطالب عند الخروج).
+    ApiEndpoints.studentNotifications,
   };
 
   /// مسارات تُرجع 401 كجزء طبيعي من عملها (دخول/خروج/كلمة مرور) فلا تعني انتهاء الجلسة.

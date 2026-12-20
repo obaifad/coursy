@@ -138,7 +138,14 @@ class AppPages {
     GetPage(
       name: AppRoutes.notifications,
       page: () => const NotificationsView(),
-      binding: BindingsBuilder(() => Get.lazyPut<NotificationsController>(() => NotificationsController())),
+      // دائم: القائمة تبقى بين الفتحات ([NotificationsController.onOpened] يقرر إن كانت تحتاج تحديثاً).
+      binding: BindingsBuilder(() {
+        if (Get.isRegistered<NotificationsController>()) {
+          Get.find<NotificationsController>().onOpened();
+        } else {
+          Get.put(NotificationsController(routed: true), permanent: true);
+        }
+      }),
     ),
     GetPage(
       name: AppRoutes.editProfile,

@@ -50,6 +50,13 @@ class _SlowServer implements HttpClientAdapter {
 
 Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
+/// ينتظر حتى يتحقق الشرط (حتى ثانيتين): 20 ms ثابتة لا تكفي حين تعمل الاختبارات كلها معاً على جهاز مشغول.
+Future<void> _until(bool Function() done) async {
+  for (var i = 0; i < 100 && !done(); i++) {
+    await _settle();
+  }
+}
+
 void main() {
   group('RequestLimiter', () {
     test('never lets more than the limit run, and serves the rest in order', () async {
@@ -101,6 +108,7 @@ void main() {
 
     test('ten requests at once reach the server at most four at a time', () async {
       final calls = [for (var i = 0; i < 10; i++) client.get('/courses', query: {'page': i + 2})];
+      await _until(() => server.inFlight >= ApiClient.maxConcurrentRequests);
       await _settle();
       expect(server.inFlight, ApiClient.maxConcurrentRequests);
 

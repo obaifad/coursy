@@ -95,7 +95,7 @@ void main() {
     });
   });
 
-  testWidgets('F9 notifications use the brand header with the same actions', (tester) async {
+  testWidgets('F9 notifications use the brand header (no refresh button)', (tester) async {
     await registerFakes(loggedIn: true, locale: 'ar');
     Get.put(NotificationsController());
     await pump(tester, const NotificationsView());
@@ -103,7 +103,7 @@ void main() {
     expect(bar, findsOneWidget);
     expect(tester.widget<AppBrandSliverAppBar>(bar).title, 'notifications'.tr);
     expect(tester.widget<AppBrandSliverAppBar>(bar).badge, isNull, reason: 'no invented content');
-    expect(find.byTooltip('refresh'.tr), findsOneWidget);
+    expect(find.byTooltip('refresh'.tr), findsNothing, reason: 'pull to refresh only');
     expect(find.byType(NotificationCard), findsWidgets);
   });
 
