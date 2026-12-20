@@ -190,6 +190,10 @@ class HomeController extends GetxController with LatestLoadGuard {
     // إكمال دورات /homepage (تقييم المعهد واسمه) يجري بالتوازي مع باقي الطلبات، والدورات تظهر قبله.
     final enrichment = <Future<void>>[];
 
+    // /homepage أعاد قائمة المعاهد: هي ما تعرضه الرئيسية، فلا يُطلب /institutes معها (كان يُطلب في كل
+    // تحديث فيستبدلها بقائمة أخرى، ويزيد الطلبات المتزامنة على الاستضافة).
+    var institutesFromHomepage = false;
+
     try {
       try {
         final homepage = await (forceRefresh
@@ -205,7 +209,11 @@ class HomeController extends GetxController with LatestLoadGuard {
               enrichment.add(_applyCourses(suggestedCourses, homepage.suggestedCourses, session));
             }
           }
-          _replaceIfNotEmpty(institutes, homepage.institutes, session);
+          if (homepage.institutes.isNotEmpty) {
+            _replaceIfNotEmpty(institutes, homepage.institutes, session);
+            _fromDisk.remove(institutes);
+            institutesFromHomepage = true;
+          }
           _replaceIfNotEmpty(cities, homepage.cities, session);
           _showingCache = false;
         }
@@ -221,7 +229,7 @@ class HomeController extends GetxController with LatestLoadGuard {
         ...enrichment,
         _fetchCategories(errors, session, force: refreshStatic),
         _fetchCourses(errors, session, force: forceRefresh),
-        _fetchInstitutes(errors, session, force: forceRefresh),
+        if (!institutesFromHomepage) _fetchInstitutes(errors, session, force: forceRefresh),
         _fetchPrivateInstructors(errors, session, force: forceRefresh),
         _fetchInstructorSubjects(errors, session, force: refreshStatic),
       ]);

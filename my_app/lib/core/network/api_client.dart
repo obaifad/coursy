@@ -13,6 +13,7 @@ import 'api_endpoints.dart';
 import 'api_exception.dart';
 import 'dio_adapter.dart';
 import 'json_parser.dart';
+import 'request_limiter.dart';
 
 class ApiClient extends GetxService {
   ApiClient(this._tokenStorage);
@@ -53,6 +54,11 @@ class ApiClient extends GetxService {
   ];
   CancelToken _readCancelToken = CancelToken();
 
+  /// أقصى عدد للطلبات الجارية معاً من التطبيق ([RequestLimiter]).
+  static const maxConcurrentRequests = 4;
+
+  final RequestLimiter limiter = RequestLimiter(maxConcurrentRequests);
+
   /// يلغي طلبات GET الجارية (مثلاً عند تبديل اللغة) لمنع race condition.
   void cancelInFlightReads([String reason = 'superseded']) {
     if (!_readCancelToken.isCancelled) {
@@ -76,6 +82,8 @@ class ApiClient extends GetxService {
 
     setupDioAdapter(dio);
 
+    // أولاً: الطلب ينتظر دوره قبل أي شيء آخر، ويحرّر مكانه قبل أن تعالج البقية رده.
+    dio.interceptors.add(RequestLimitInterceptor(limiter));
     dio.interceptors.add(
       InterceptorsWrapper(
         onResponse: (response, handler) {
