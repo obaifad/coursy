@@ -233,6 +233,13 @@ class CourseModel {
   /// موعد البدء كـ «22 تشرين الأول» (null إن لم يُرسل الخادم تاريخاً صالحاً).
   String? get startDayMonth => JsonHelpers.formatDayMonth(startDate);
 
+  /// جلسة يوم واحد: تاريخ البدء والانتهاء نفس اليوم.
+  bool get isSingleDay {
+    final start = JsonHelpers.tryParseDateOnly(startDate);
+    final end = JsonHelpers.tryParseDateOnly(endDate);
+    return start != null && end != null && start.year == end.year && start.month == end.month && start.day == end.day;
+  }
+
   String get seatsLabel {
     final current = enrolledCountForCapacity;
     final max = maxStudents;

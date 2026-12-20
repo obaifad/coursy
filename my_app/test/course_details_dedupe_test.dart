@@ -77,10 +77,11 @@ void main() {
     expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
   });
 
-  testWidgets('no certificate: the third tile says so', (tester) async {
+  testWidgets('no certificate: no «no certificate» tile', (tester) async {
     await open(tester, course(certificate: false));
-    expect(find.text('course_certificate_no'.tr), findsOneWidget);
-    expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
+    expect(find.text('course_certificate_no'.tr), findsNothing);
+    expect(find.byIcon(Icons.cancel_outlined), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('no study mode: two tiles, no gap or overflow', (tester) async {

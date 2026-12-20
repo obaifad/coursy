@@ -59,15 +59,14 @@ class _QuickStatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // لا خانة «—» لمستوى غير محدد، ولا «بدون شهادة» بأيقونة ✕ (معلومة سلبية لا تفيد الطالب).
     final stats = <_StatItem>[
-      _StatItem(Icons.bar_chart_rounded, item.level),
+      if ((item.levelCode ?? '').trim().isNotEmpty) _StatItem(Icons.bar_chart_rounded, item.level),
       if (item.studyType != null && item.studyType!.isNotEmpty) _StatItem(Icons.laptop_mac_rounded, item.studyType!),
-      _StatItem(
-        item.certificateAvailable ? Icons.verified_rounded : Icons.cancel_outlined,
-        item.certificateAvailable ? 'course_certificate_yes'.tr : 'course_certificate_no'.tr,
-        highlighted: item.certificateAvailable,
-      ),
+      if (item.certificateAvailable)
+        _StatItem(Icons.verified_rounded, 'course_certificate_yes'.tr, highlighted: true),
     ];
+    if (stats.isEmpty) return const SizedBox.shrink();
 
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -225,20 +224,29 @@ class _CourseDateTimeline extends StatelessWidget {
         _TimelineStep(
           icon: Icons.hourglass_bottom_rounded,
           title: 'course_registration_deadline'.tr,
-          date: JsonHelpers.formatDisplayDate(item.registrationDeadline),
+          date: JsonHelpers.formatFullDate(item.registrationDeadline),
         ),
-      if (item.startDate != null)
+      // جلسة يوم واحد: سطر «تاريخ الجلسة» بدل بدء وانتهاء بنفس التاريخ.
+      if (item.isSingleDay)
         _TimelineStep(
-          icon: Icons.play_circle_outline_rounded,
-          title: 'course_start_date'.tr,
-          date: JsonHelpers.formatDisplayDate(item.startDate),
-        ),
-      if (item.endDate != null)
-        _TimelineStep(
-          icon: Icons.flag_rounded,
-          title: 'course_end_date'.tr,
-          date: JsonHelpers.formatDisplayDate(item.endDate),
-        ),
+          icon: Icons.event_rounded,
+          title: 'course_session_date'.tr,
+          date: JsonHelpers.formatFullDate(item.startDate),
+        )
+      else ...[
+        if (item.startDate != null)
+          _TimelineStep(
+            icon: Icons.play_circle_outline_rounded,
+            title: 'course_start_date'.tr,
+            date: JsonHelpers.formatFullDate(item.startDate),
+          ),
+        if (item.endDate != null)
+          _TimelineStep(
+            icon: Icons.flag_rounded,
+            title: 'course_end_date'.tr,
+            date: JsonHelpers.formatFullDate(item.endDate),
+          ),
+      ],
     ];
 
     // المدة وعدد الجلسات بجانب التواريخ (كانا في بطاقة المعلومات السريعة).
@@ -474,7 +482,7 @@ class _CourseHeaderSheet extends StatelessWidget {
   static const Color _ink = Color(0xFF1A1A2E);
   static const Color _muted = Color(0xFF6B6B80);
   static const Color _lavender = Color(0xFFF1EEFF);
-  static const Color _violet = Color(0xFF6C63FF);
+  static const Color _violet = AppColors.primary;
 
   @override
   Widget build(BuildContext context) {
@@ -509,7 +517,6 @@ class _CourseHeaderSheet extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: AppFonts.tajawal(fontSize: AppTextSize.xl, fontWeight: FontWeight.w800, height: 1.3, color: _ink),
             ),
-            if (item.institute.trim().isNotEmpty) ...[const SizedBox(height: 2), _SheetInstituteRow(item: item)],
             if (meta.isNotEmpty) ...[const SizedBox(height: 10), _SheetMetaRow(items: meta)],
           ],
         ),
@@ -519,14 +526,15 @@ class _CourseHeaderSheet extends StatelessWidget {
 
   static List<(IconData, String)> _metaItems(CourseModel item) {
     final start = item.startDayMonth;
-    final end = JsonHelpers.formatDayMonth(item.endDate);
+    // جلسة يوم واحد: «24 كانون الأول» لا «24 كانون الأول – 24 كانون الأول».
+    final end = item.isSingleDay ? null : JsonHelpers.formatDayMonth(item.endDate);
     final date = switch ((start, end)) {
       (final String s, final String e) => '$s – $e',
       (final String s, null) => s,
       (null, final String e) => e,
       _ => null,
     };
-    final time = item.schedules.isEmpty ? null : _friendlyTime(item.schedules.first.startTime);
+    final time = _sharedTimeRange(item.schedules);
     final mode = item.studyType;
     return [
       if (date != null) (Icons.calendar_today_rounded, date),
@@ -535,15 +543,32 @@ class _CourseHeaderSheet extends StatelessWidget {
     ];
   }
 
-  /// «14:00» ← «2:00 ظهراً» / «2:00 PM».
-  static String? _friendlyTime(String raw) {
-    final parts = raw.split(':');
+  /// وقت الجلسات إن كان واحداً في كل الأيام: «2:00 – 4:00 ظهراً». أوقات مختلفة → لا شيء
+  /// (وقت أول جلسة وحده كان يُضلّل عن باقي الأيام؛ الجدول الكامل في تبويبه).
+  static String? _sharedTimeRange(List<ScheduleModel> schedules) {
+    if (schedules.isEmpty) return null;
+    final first = schedules.first;
+    final same = schedules.every(
+      (s) => s.startTime.trim() == first.startTime.trim() && s.endTime.trim() == first.endTime.trim(),
+    );
+    if (!same) return null;
+    final start = _clock(first.startTime);
+    if (start == null) return null;
+    final end = _clock(first.endTime);
+    if (end == null) return '${start.$1} ${start.$2}';
+    if (start.$2 == end.$2) return '${start.$1} – ${end.$1} ${end.$2}';
+    return '${start.$1} ${start.$2} – ${end.$1} ${end.$2}';
+  }
+
+  /// «14:00» ← («2:00», «ظهراً» / «PM»).
+  static (String, String)? _clock(String raw) {
+    final parts = raw.trim().split(':');
     final h = int.tryParse(parts.first);
-    if (h == null || h < 0 || h > 23) return raw.isEmpty ? null : raw;
+    if (h == null || h < 0 || h > 23) return null;
     final m = parts.length > 1 ? parts[1].padLeft(2, '0').substring(0, 2) : '00';
     final h12 = h % 12 == 0 ? 12 : h % 12;
     final period = h < 12 ? 'time_morning'.tr : (h < 15 ? 'time_noon'.tr : 'time_evening'.tr);
-    return '$h12:$m $period';
+    return ('$h12:$m', period);
   }
 }
 
@@ -598,80 +623,6 @@ class _SheetPill extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _SheetInstituteRow extends StatelessWidget {
-  const _SheetInstituteRow({required this.item});
-
-  final CourseModel item;
-
-  static const double _logo = 22;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = item.resolvedInstituteLogoUrl;
-    final onTap = item.instituteId != null
-        ? () => Get.toNamed(AppRoutes.instituteDetails, arguments: item.instituteId)
-        : null;
-    // 48 على الأقل: مساحة لمس كاملة لفتح صفحة المعهد.
-    final row = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          SizedBox.square(
-            dimension: _logo,
-            child: url == null
-                ? const DecoratedBox(
-                    decoration: BoxDecoration(color: _CourseHeaderSheet._lavender, shape: BoxShape.circle),
-                    child: Center(
-                      child: Icon(Icons.account_balance_rounded, size: 13, color: _CourseHeaderSheet._violet),
-                    ),
-                  )
-                : ClipOval(
-                    child: AppNetworkImage(
-                      url: url,
-                      width: _logo,
-                      height: _logo,
-                      fit: BoxFit.cover,
-                      ignorePointer: true,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            // سطران: أسماء المعاهد الطويلة («Arc - Al Nahda Academy») تظهر كاملة بدل «...» مبكرة.
-            child: BidiText(
-              item.institute.trim(),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.tajawal(
-                fontSize: AppTextSize.sm,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-                color: _CourseHeaderSheet._muted,
-              ),
-            ),
-          ),
-          if (item.instituteVerified) ...[
-            const SizedBox(width: 5),
-            Icon(
-              Icons.verified_rounded,
-              size: 16,
-              color: _CourseHeaderSheet._violet,
-              semanticLabel: 'verified_badge'.tr,
-            ),
-          ],
-          if (onTap != null) ...[
-            const Spacer(),
-            // chevron_left ينعكس: ‹ بالعربية (نحو داخل الصفحة)، › بالإنجليزية.
-            const Icon(Icons.chevron_right_rounded, size: 20, color: _CourseHeaderSheet._muted),
-          ],
-        ],
-      ),
-    );
-    if (onTap == null) return row;
-    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppRadius.xs), child: row);
   }
 }
 
