@@ -11,6 +11,13 @@ class NotificationRepository extends GetxService {
 
   final ApiClient _client;
 
+  /// الصفحة الأولى كما حُفظت على القرص (نفس استعلام [fetchNotificationsPage])، أو null.
+  PaginatedResult<NotificationModel>? cachedFirstPage({int perPage = 15}) => _client.cached(
+    ApiEndpoints.studentNotifications,
+    query: {'page': 1, 'per_page': perPage},
+    mapper: (data) => PaginatedResult<NotificationModel>.fromBody(data, NotificationModel.fromJson),
+  );
+
   Future<PaginatedResult<NotificationModel>> fetchNotificationsPage({int page = 1, int perPage = 15}) async {
     return _client.handle(
       () => _client.get(ApiEndpoints.studentNotifications, query: {'page': page, 'per_page': perPage}),

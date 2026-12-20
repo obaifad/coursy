@@ -60,26 +60,28 @@ void main() {
     expect(find.byIcon(Icons.groups_rounded), findsNothing);
   });
 
-  testWidgets('the study mode appears once', (tester) async {
+  testWidgets('the study mode appears in the header line and once in the info card', (tester) async {
     await open(tester, course());
-    expect(find.text('study_hybrid'.tr), findsOneWidget);
+    // الصف تحت العنوان (تاريخ · وقت · نمط) + بطاقة «معلومات سريعة» — لا أكثر.
+    expect(find.text('study_hybrid'.tr), findsNWidgets(2));
   });
 
   testWidgets('the info card has exactly three tiles: level, mode, certificate', (tester) async {
     final c = course();
     await open(tester, c);
     expect(find.text(c.level), findsOneWidget);
-    expect(find.text('study_hybrid'.tr), findsOneWidget);
+    expect(find.text('study_hybrid'.tr), findsNWidgets(2), reason: 'card + header line');
     expect(find.text('course_certificate_yes'.tr), findsOneWidget, reason: 'only in the card, not also as a badge');
     expect(find.byIcon(Icons.bar_chart_rounded), findsOneWidget);
     expect(find.byIcon(Icons.laptop_mac_rounded), findsOneWidget);
     expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
   });
 
-  testWidgets('no certificate: the third tile says so', (tester) async {
+  testWidgets('no certificate: no «no certificate» tile', (tester) async {
     await open(tester, course(certificate: false));
-    expect(find.text('course_certificate_no'.tr), findsOneWidget);
-    expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
+    expect(find.text('course_certificate_no'.tr), findsNothing);
+    expect(find.byIcon(Icons.cancel_outlined), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('no study mode: two tiles, no gap or overflow', (tester) async {

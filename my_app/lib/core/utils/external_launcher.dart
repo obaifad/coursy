@@ -27,6 +27,19 @@ abstract final class ExternalLauncher {
     return false;
   }
 
+  /// بحث عن عنوان نصّي في الخرائط (حين لا تتوفر إحداثيات).
+  static Future<bool> openMapsQuery(String address) async {
+    final q = Uri.encodeComponent(address.trim());
+    if (q.isEmpty) return false;
+    final googleMaps = Uri.parse('https://www.google.com/maps/search/?api=1&query=$q');
+    final candidates = kIsWeb ? [googleMaps] : [Uri.parse('geo:0,0?q=$q'), googleMaps];
+    for (final uri in candidates) {
+      if (await _tryLaunch(uri)) return true;
+    }
+    AppToast.show('error'.tr, 'open_maps_failed'.tr);
+    return false;
+  }
+
   static Future<bool> openPhone(String phone) async {
     final normalized = phone.replaceAll(RegExp(r'[^\d+]+'), '');
     if (normalized.isEmpty) return false;

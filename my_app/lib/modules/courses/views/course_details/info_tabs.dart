@@ -47,7 +47,10 @@ class _ScheduleTab extends StatelessWidget {
       return _CourseTabScrollBody(
         children: [
           if (_hasTimelineDates(item)) ...[_CourseDateTimeline(item: item), const SizedBox(height: 16)],
-          if (schedules.isEmpty)
+          // التواريخ ظاهرة فوقها: «لا يوجد جدول بعد» تحتها توحي بأن لا موعد للدورة.
+          if (schedules.isEmpty && _hasTimelineDates(item))
+            const SizedBox.shrink()
+          else if (schedules.isEmpty)
             _SectionCard(
               title: 'schedule_title'.tr,
               child: Text('no_schedule_yet'.tr, style: const TextStyle(color: AppColors.textSecondary)),
@@ -225,21 +228,34 @@ class _InstituteCard extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  child: const Icon(Icons.school_rounded, color: AppColors.primary),
-                ),
+                _InstituteLogo(item: item),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(item.institute, style: AppTypography.cardTitle()),
+                      // اسم المعهد هنا فقط (لم يعد تحت العنوان)، مع علامة التوثيق.
+                      Row(
+                        children: [
+                          Flexible(
+                            child: BidiText(
+                              item.institute.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.cardTitle(),
+                            ),
+                          ),
+                          if (item.instituteVerified) ...[
+                            const SizedBox(width: 5),
+                            Icon(
+                              Icons.verified_rounded,
+                              size: 16,
+                              color: AppColors.primary,
+                              semanticLabel: 'verified_badge'.tr,
+                            ),
+                          ],
+                        ],
+                      ),
                       if (item.instituteCity != null) Text(item.instituteCity!, style: AppTypography.cardSubtitle()),
                     ],
                   ),
@@ -249,10 +265,20 @@ class _InstituteCard extends StatelessWidget {
             ),
             if (item.instituteAddress != null && item.instituteAddress!.isNotEmpty) ...[
               const SizedBox(height: 10),
-              _InstituteInfoLine(icon: Icons.place_outlined, text: item.instituteAddress!),
+              _InstituteInfoLine(
+                icon: Icons.place_outlined,
+                text: item.instituteAddress!,
+                onTap: () => ExternalLauncher.openMapsQuery(
+                  [item.instituteAddress!, item.instituteCity ?? ''].where((p) => p.trim().isNotEmpty).join(', '),
+                ),
+              ),
             ],
             if (item.institutePhone != null && item.institutePhone!.isNotEmpty)
-              _InstituteInfoLine(icon: Icons.phone_outlined, text: item.institutePhone!),
+              _InstituteInfoLine(
+                icon: Icons.phone_outlined,
+                text: item.institutePhone!,
+                onTap: () => ExternalLauncher.callOrCopy(item.institutePhone!),
+              ),
           ],
         ),
       ),
@@ -260,26 +286,69 @@ class _InstituteCard extends StatelessWidget {
   }
 }
 
-class _InstituteInfoLine extends StatelessWidget {
-  const _InstituteInfoLine({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
+class _InstituteLogo extends StatelessWidget {
+  const _InstituteLogo({required this.item});
+  final CourseModel item;
+
+  static const double _size = 48;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppFirstLineIcon(icon, size: 16, color: AppColors.textSecondary, textStyle: const TextStyle(height: 1.35)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: const TextStyle(color: AppColors.textSecondary, height: 1.35)),
-          ),
-        ],
+    final url = item.resolvedInstituteLogoUrl;
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
+      child: const Center(child: Icon(Icons.school_rounded, color: AppColors.primary)),
+    );
+    return SizedBox.square(
+      dimension: _size,
+      child: url == null
+          ? placeholder
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: AppNetworkImage(
+                url: url,
+                width: _size,
+                height: _size,
+                fit: BoxFit.cover,
+                ignorePointer: true,
+                errorWidget: placeholder,
+              ),
+            ),
+    );
+  }
+}
+
+/// سطر عنوان/هاتف: الضغط يفتح الخريطة أو الاتصال (كان نصاً لا يفعل شيئاً).
+class _InstituteInfoLine extends StatelessWidget {
+  const _InstituteInfoLine({required this.icon, required this.text, this.onTap});
+  final IconData icon;
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = onTap == null ? AppColors.textSecondary : AppColors.primaryInk;
+    final line = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: onTap == null ? 0 : 40),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppFirstLineIcon(icon, size: 16, color: color, textStyle: const TextStyle(height: 1.35)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text, style: TextStyle(color: color, height: 1.35)),
+            ),
+          ],
+        ),
       ),
     );
+    if (onTap == null) return line;
+    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppRadius.xs), child: line);
   }
 }
 

@@ -101,7 +101,7 @@ class _Content extends StatelessWidget {
                 ),
               ),
             ),
-            AppSliverGridSkeleton(padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0), aurora: true),
+            AppSliverCourseListSkeleton(padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0)),
           ],
         ),
         contentBuilder: (context) => SliverMainAxisGroup(
@@ -134,13 +134,16 @@ class _Content extends StatelessWidget {
             else
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
-                sliver: SliverGrid(
-                  gridDelegate: AppGridLayouts.auroraGridFor(context),
+                // نفس بطاقة «كل الدورات» البيضاء الأفقية، بطاقة في كل صف.
+                sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (_, i) => CourseAuroraCard(
+                    (_, i) => Padding(
                       key: ValueKey(courses[i].id),
-                      course: courses[i],
-                      onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: courses[i]),
+                      padding: EdgeInsets.only(bottom: i == courses.length - 1 ? 0 : 12),
+                      child: CourseListCard(
+                        course: courses[i],
+                        onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: courses[i]),
+                      ),
                     ),
                     childCount: courses.length,
                     findChildIndexCallback: (key) {

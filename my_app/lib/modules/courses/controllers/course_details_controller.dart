@@ -2,6 +2,7 @@ import '../../../core/navigation/route_settle.dart';
 import '../../../core/cache/memory_cache.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 
 import '../../../core/data/repositories/course_repository.dart';
@@ -207,7 +208,7 @@ class CourseDetailsController extends GetxController with SettledLoad {
   Future<void> refreshEnrollment() async {
     final id = course.value?.id;
     if (id == null) return;
-    await Future.wait<void>([_checkEnrollment(id), _refreshStudentCounts(id)]);
+    await Future.wait<void>([_checkEnrollment(id, fresh: true), _refreshStudentCounts(id)]);
   }
 
   /// أعداد الطلاب من `/courses/{id}` نفسها — بدون تنزيل تسجيلات كل الطلاب.
@@ -241,7 +242,11 @@ class CourseDetailsController extends GetxController with SettledLoad {
     enrollmentResolved.value = true;
   }
 
-  Future<void> _checkEnrollment(int courseId) async {
+  /// حجوزات عمرها أقل من هذا (من «دوراتي» أو المزامنة أو صفحة دورة سابقة) تكفي لمعرفة حالة الزر.
+  @visibleForTesting
+  static const enrollmentMaxAge = Duration(seconds: 60);
+
+  Future<void> _checkEnrollment(int courseId, {bool fresh = false}) async {
     if (!_tokenStorage.isLoggedIn) {
       isEnrolled.value = false;
       hasCourseEnrollment.value = false;
@@ -250,7 +255,9 @@ class CourseDetailsController extends GetxController with SettledLoad {
     }
     isCheckingEnrollment.value = true;
     try {
-      final list = await _enrollmentRepository.fetchEnrollments();
+      final list = await _enrollmentRepository.fetchEnrollmentsShared(
+        maxAge: fresh ? Duration.zero : enrollmentMaxAge,
+      );
       var enrolled = false;
       var canReview = false;
       for (final e in list) {

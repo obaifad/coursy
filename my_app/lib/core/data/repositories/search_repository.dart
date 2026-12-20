@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -94,6 +95,7 @@ class SearchRepository extends GetxService {
     int? instituteId,
     bool? featured,
     bool? verified,
+    CancelToken? cancelToken,
   }) async {
     final cappedLimit = limit.clamp(1, 50);
     final params = <String, dynamic>{
@@ -109,7 +111,7 @@ class SearchRepository extends GetxService {
       if (verified == true) 'verified': 1,
     };
 
-    final result = await _client.handle(() => _client.get(ApiEndpoints.search, query: params), (data) {
+    final result = await _client.handle(() => _client.get(ApiEndpoints.search, query: params, cancelToken: cancelToken), (data) {
       final normalized = normalizeApiBody(data);
       if (normalized is! Map<String, dynamic>) {
         return SearchResult();

@@ -50,11 +50,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(CourseAuroraCard), findsWidgets);
+    expect(find.byType(CourseListCard), findsWidgets);
   }
 
   Future<void> removeFirst(WidgetTester tester) async {
-    tester.widget<CourseAuroraCard>(find.byType(CourseAuroraCard).first).onFavoritePressed!();
+    tester.widget<CourseListCard>(find.byType(CourseListCard).first).onFavoritePressed!();
     await tester.pump(const Duration(milliseconds: 260));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
     await wait(tester, const Duration(milliseconds: 500));
@@ -63,22 +63,22 @@ void main() {
 
   Finder snack() => find.text('favorite_removed'.tr);
 
-  testWidgets('normal phone: closes by itself after about 4 seconds', (tester) async {
+  testWidgets('normal phone: closes exactly 3 seconds after it appears', (tester) async {
     await openFavorites(tester);
-    await removeFirst(tester);
-    await wait(tester, const Duration(seconds: 3));
-    expect(snack(), findsOneWidget, reason: 'still there before its 4 seconds');
-    await wait(tester, const Duration(seconds: 2));
-    expect(snack(), findsNothing);
+    await removeFirst(tester); // ~0.76 ث منذ الضغطة (والإشعار ظهر معها)
+    await wait(tester, const Duration(milliseconds: 1800));
+    expect(snack(), findsOneWidget, reason: 'still there before its 3 seconds');
+    await wait(tester, const Duration(milliseconds: 800));
+    expect(snack(), findsNothing, reason: 'used to stay about 7 seconds');
     await wait(tester, const Duration(seconds: 2)); // مهلة الاحتياط تنتهي ولا تفعل شيئاً
   });
 
-  testWidgets('accessibility service on (Switch Access): closes after 10 seconds instead of staying', (tester) async {
+  testWidgets('accessibility service on (Switch Access): closes after 6 seconds instead of staying', (tester) async {
     await openFavorites(tester, accessible: true);
     await removeFirst(tester);
-    await wait(tester, const Duration(seconds: 8));
+    await wait(tester, const Duration(milliseconds: 4500));
     expect(snack(), findsOneWidget, reason: 'longer, to reach "undo"');
-    await wait(tester, const Duration(seconds: 3));
+    await wait(tester, const Duration(seconds: 1));
     expect(snack(), findsNothing, reason: 'it used to stay until swiped away');
   });
 
@@ -87,7 +87,7 @@ void main() {
     await removeFirst(tester);
     await wait(tester, const Duration(seconds: 2));
     await removeFirst(tester);
-    await wait(tester, const Duration(seconds: 11));
+    await wait(tester, const Duration(seconds: 7));
     expect(snack(), findsNothing);
   });
 
@@ -95,7 +95,7 @@ void main() {
     await openFavorites(tester, accessible: true);
     await removeFirst(tester);
     Get.back();
-    await wait(tester, const Duration(seconds: 11));
+    await wait(tester, const Duration(seconds: 7));
     expect(find.text('open'), findsOneWidget);
     expect(snack(), findsNothing);
   });

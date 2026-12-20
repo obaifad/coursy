@@ -147,7 +147,7 @@ void main() {
     testWidgets('the first card starts right under the filters row', (tester) async {
       await openCourses(tester);
       final sort = tester.getRect(find.byType(CourseSortButton));
-      final firstCard = tester.getRect(find.byType(CourseAuroraCard).first);
+      final firstCard = tester.getRect(find.byType(CourseListCard).first);
       expect(firstCard.top, lessThan(sort.bottom + 40));
     });
 

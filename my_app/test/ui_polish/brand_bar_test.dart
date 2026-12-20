@@ -115,7 +115,7 @@ void main() {
       expect(tester.getRect(find.byKey(AppBrandBackButton.circleKey)).right, 360 - 16);
     });
 
-    testWidgets('the bar has the original hero look: brand gradient, rounded bottom corners', (tester) async {
+    testWidgets('the bar has the brand look: the primary gradient of the profile header, rounded bottom corners', (tester) async {
       await _pump(tester, _scrollScene(), locale: 'en');
       final bar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
       expect(bar.systemOverlayStyle?.statusBarIconBrightness, Brightness.light);
@@ -127,7 +127,7 @@ void main() {
           (w) =>
               w is DecoratedBox &&
               w.decoration is BoxDecoration &&
-              (w.decoration as BoxDecoration).gradient == AppGradients.heroBanner,
+              (w.decoration as BoxDecoration).gradient == AppGradients.primary,
         ),
       );
       expect(gradient, findsOneWidget);

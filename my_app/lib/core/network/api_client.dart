@@ -13,6 +13,7 @@ import 'api_endpoints.dart';
 import 'api_exception.dart';
 import 'dio_adapter.dart';
 import 'json_parser.dart';
+import 'request_limiter.dart';
 
 class ApiClient extends GetxService {
   ApiClient(this._tokenStorage);
@@ -40,6 +41,8 @@ class ApiClient extends GetxService {
     ApiEndpoints.instructors,
     ApiEndpoints.studentEnrollments,
     ApiEndpoints.studentSuggestedCourses,
+    // الصفحة الأولى فقط: تظهر فوراً عند فتح الإشعارات حتى بعد إغلاق التطبيق (تُمسح مع بيانات الطالب عند الخروج).
+    ApiEndpoints.studentNotifications,
   };
 
   /// مسارات تُرجع 401 كجزء طبيعي من عملها (دخول/خروج/كلمة مرور) فلا تعني انتهاء الجلسة.
@@ -52,6 +55,11 @@ class ApiClient extends GetxService {
     '/student/devices',
   ];
   CancelToken _readCancelToken = CancelToken();
+
+  /// أقصى عدد للطلبات الجارية معاً من التطبيق ([RequestLimiter]).
+  static const maxConcurrentRequests = 4;
+
+  final RequestLimiter limiter = RequestLimiter(maxConcurrentRequests);
 
   /// يلغي طلبات GET الجارية (مثلاً عند تبديل اللغة) لمنع race condition.
   void cancelInFlightReads([String reason = 'superseded']) {
@@ -76,6 +84,8 @@ class ApiClient extends GetxService {
 
     setupDioAdapter(dio);
 
+    // أولاً: الطلب ينتظر دوره قبل أي شيء آخر، ويحرّر مكانه قبل أن تعالج البقية رده.
+    dio.interceptors.add(RequestLimitInterceptor(limiter));
     dio.interceptors.add(
       InterceptorsWrapper(
         onResponse: (response, handler) {
@@ -186,8 +196,8 @@ class ApiClient extends GetxService {
     return dio.get<dynamic>(path, queryParameters: query, cancelToken: cancelToken);
   }
 
-  Future<Response<dynamic>> post(String path, {dynamic data, Map<String, dynamic>? query}) {
-    return dio.post<dynamic>(path, data: data, queryParameters: query);
+  Future<Response<dynamic>> post(String path, {dynamic data, Map<String, dynamic>? query, Options? options}) {
+    return dio.post<dynamic>(path, data: data, queryParameters: query, options: options);
   }
 
   Future<Response<dynamic>> put(String path, {dynamic data}) {
@@ -198,8 +208,8 @@ class ApiClient extends GetxService {
     return dio.patch<dynamic>(path, data: data);
   }
 
-  Future<Response<dynamic>> delete(String path, {dynamic data, Map<String, dynamic>? query}) {
-    return dio.delete<dynamic>(path, data: data, queryParameters: query);
+  Future<Response<dynamic>> delete(String path, {dynamic data, Map<String, dynamic>? query, Options? options}) {
+    return dio.delete<dynamic>(path, data: data, queryParameters: query, options: options);
   }
 
   Future<Response<dynamic>> postMultipart(String path, FormData data) {

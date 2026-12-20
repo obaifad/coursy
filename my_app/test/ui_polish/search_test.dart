@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -34,6 +35,7 @@ class _RecordingSearch extends SearchRepository {
     int? instituteId,
     bool? featured,
     bool? verified,
+    CancelToken? cancelToken,
   }) async {
     calls.add((query: query, scope: scope, level: level, cityId: cityId));
     bool wants(SearchScope type) => scope == SearchScope.all || scope == type;

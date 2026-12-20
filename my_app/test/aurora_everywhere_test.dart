@@ -30,24 +30,25 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  testWidgets('category page shows Aurora cards (not posters)', (tester) async {
+  testWidgets('category page shows the white list cards (not posters or Aurora)', (tester) async {
     await registerFakes(loggedIn: true, locale: 'ar');
     Get.routing.args = <String, dynamic>{'id': 3, 'name': 'البرمجة'};
     Get.put(CategoryCoursesController());
     await pumpScreen(tester, const CategoryCoursesView());
 
-    expect(find.byType(CourseAuroraCard), findsWidgets);
+    expect(find.byType(CourseListCard), findsWidgets);
+    expect(find.byType(CourseAuroraCard), findsNothing);
     expect(find.byType(CoursePosterCard), findsNothing);
   });
 
-  testWidgets('favorites shows Aurora cards and the heart removes the course', (tester) async {
+  testWidgets('favorites shows the white list cards and the heart removes the course', (tester) async {
     await registerFakes(loggedIn: true, locale: 'ar');
     final controller = Get.put(FavoritesController());
     await pumpScreen(tester, const FavoritesView());
 
     final before = controller.courses.length;
     expect(before, greaterThan(0));
-    expect(find.byType(CourseAuroraCard), findsNWidgets(before));
+    expect(find.byType(CourseListCard), findsNWidgets(before));
     expect(find.byType(CourseRowCard), findsNothing);
 
     await tester.tap(find.byType(CourseFavoriteButton).first);

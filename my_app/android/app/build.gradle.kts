@@ -33,7 +33,8 @@ android {
     defaultConfig {
         // المعرّف النهائي على Google Play — لا يمكن تغييره بعد النشر.
         applicationId = "sy.coursy.app"
-        minSdk = 23
+        // Google Play "Technical protection" requires API 24+ (Android 7.0); 1.0.1 shipped with 24.
+        minSdk = 24
         // Google Play يشترط Android 16 (API 36) للتطبيقات الجديدة والتحديثات منذ 31 أغسطس 2026.
         targetSdk = 36
         versionCode = flutter.versionCode

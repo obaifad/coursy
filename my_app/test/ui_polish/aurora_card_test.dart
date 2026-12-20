@@ -236,20 +236,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    test('Aurora Glass is the default and the boarding pass stays available', () {
-      expect(CoursesView.defaultCardStyle, CourseCardStyle.auroraGlass);
+    test('the white list card is the default; Aurora Glass and the boarding pass stay available', () {
+      expect(CoursesView.defaultCardStyle, CourseCardStyle.list);
       expect(CourseCardStyle.values, containsAll([CourseCardStyle.auroraGlass, CourseCardStyle.boardingPass]));
     });
 
-    testWidgets('All Courses shows Aurora Glass cards by default', (tester) async {
+    testWidgets('All Courses shows the white list cards by default', (tester) async {
       await pumpCourses(tester, const CoursesView());
       expect(tester.takeException(), isNull);
-      expect(find.byType(CourseAuroraCard), findsWidgets);
+      expect(find.byType(CourseListCard), findsWidgets);
+      expect(find.byType(CourseAuroraCard), findsNothing);
       expect(find.byType(CourseBoardingCard), findsNothing);
     });
 
-    testWidgets('All Courses with real course images: Aurora renders them, no IntrinsicHeight', (tester) async {
+    testWidgets('list cards with real course images: the image is never measured by IntrinsicHeight', (tester) async {
       await pumpCourses(tester, const CoursesView(), images: true);
+      expect(tester.takeException(), isNull);
+      final cards = find.byType(CourseListCard);
+      expect(cards, findsWidgets);
+      final thumbs = find.descendant(
+        of: cards,
+        matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CourseCardImage'),
+      );
+      expect(thumbs, findsWidgets);
+      expect(find.descendant(of: thumbs.first, matching: find.byType(AppNetworkImage)), findsOneWidget);
+      expect(find.ancestor(of: thumbs.first, matching: find.byType(IntrinsicHeight)), findsNothing);
+    });
+
+    testWidgets('All Courses with real course images: Aurora renders them, no IntrinsicHeight', (tester) async {
+      await pumpCourses(tester, const CoursesView(cardStyle: CourseCardStyle.auroraGlass), images: true);
       expect(tester.takeException(), isNull);
       expect(find.byType(CourseAuroraCard), findsWidgets);
       _expectRealImageWithoutIntrinsicHeight(tester);

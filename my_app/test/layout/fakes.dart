@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -298,6 +299,7 @@ class _Search extends SearchRepository {
     int? instituteId,
     bool? featured,
     bool? verified,
+    CancelToken? cancelToken,
   }) => FakeApi.call(
     'search',
     () => SearchResult(courses: sampleCourses(), institutes: sampleInstitutes(), instructors: sampleInstructors()),

@@ -27,7 +27,13 @@ class EnrollmentSyncService extends GetxService {
   Future<void>? _inFlight;
   DateTime? _lastCheckAt;
 
-  Future<void> checkForStatusChanges({bool updateMyCoursesList = true, bool force = false}) {
+  /// [checkNotifications] = false عند الفتح فقط: [_baselineExistingNotifications] جلبت القائمة للتو وعلّمتها
+  /// كلها — كان طلب الإشعارات يتكرر مرتين متتاليتين بلا فائدة.
+  Future<void> checkForStatusChanges({
+    bool updateMyCoursesList = true,
+    bool force = false,
+    bool checkNotifications = true,
+  }) {
     if (!Get.find<TokenStorage>().isLoggedIn || !_seeded) return Future<void>.value();
     final running = _inFlight;
     if (running != null) return running;
@@ -35,17 +41,17 @@ class EnrollmentSyncService extends GetxService {
     if (!force && last != null && DateTime.now().difference(last) < _minCheckInterval) {
       return Future<void>.value();
     }
-    final future = _check(updateMyCoursesList: updateMyCoursesList);
+    final future = _check(updateMyCoursesList: updateMyCoursesList, checkNotifications: checkNotifications);
     _inFlight = future;
     return future.whenComplete(() => _inFlight = null);
   }
 
-  Future<void> _check({required bool updateMyCoursesList}) async {
+  Future<void> _check({required bool updateMyCoursesList, bool checkNotifications = true}) async {
     _lastCheckAt = DateTime.now();
     try {
-      final enrollments = await _repository.fetchEnrollments();
+      final enrollments = await _repository.fetchEnrollmentsShared();
       await _coordinator.trackFromEnrollments(enrollments);
-      await _checkNewServerNotifications();
+      if (checkNotifications) await _checkNewServerNotifications();
 
       if (updateMyCoursesList && Get.isRegistered<MyCoursesController>()) {
         Get.find<MyCoursesController>().mergeEnrollments(enrollments);
@@ -64,7 +70,7 @@ class EnrollmentSyncService extends GetxService {
       await _coordinator.loadFromStore();
       await _baselineExistingNotifications();
       _seeded = true;
-      await checkForStatusChanges(updateMyCoursesList: false, force: true);
+      await checkForStatusChanges(updateMyCoursesList: false, force: true, checkNotifications: false);
     } catch (e) {
       AppDebugLog.repo('EnrollmentSync', 'seedStatuses: $e');
     }
@@ -72,6 +78,7 @@ class EnrollmentSyncService extends GetxService {
 
   Future<void> clearForLogout() {
     _seeded = false;
+    if (Get.isRegistered<EnrollmentRepository>()) _repository.invalidateShared();
     _lastCheckAt = null;
     _deliveryStore.clearForCurrentUser();
     _coordinator.reset();

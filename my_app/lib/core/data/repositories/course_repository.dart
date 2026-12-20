@@ -130,6 +130,9 @@ class CourseRepository extends GetxService {
     return _ratingService.enrich(items);
   }
 
+  /// تقييمات وأسماء المعاهد/التصنيفات الناقصة لدورات جاءت من مصدر آخر (مثل المفضلة) — بلا طلب لكل دورة.
+  Future<List<CourseModel>> enrich(List<CourseModel> courses) => _ratingService.enrich(courses);
+
   Future<CourseModel> fetchCourseById(int id) async {
     final course = await _client.handle(() => _client.get(ApiEndpoints.resourceById(ApiEndpoints.courses, id)), (data) {
       final map = extractObjectMap(data);

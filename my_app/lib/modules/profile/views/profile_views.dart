@@ -425,22 +425,17 @@ class EditProfileView extends GetView<ProfileController> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Obx(
-                    () => RegisterDateField(
+                  Obx(() {
+                    final now = DateTime.now();
+                    return TypedDateField(
                       label: 'birth_date'.tr,
-                      value: controller.birthDate.value == null ? null : _formatDate(controller.birthDate.value!),
-                      onTap: () async {
-                        final now = DateTime.now();
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: controller.birthDate.value ?? DateTime(now.year - 20),
-                          firstDate: DateTime(1950),
-                          lastDate: now,
-                        );
-                        if (picked != null) controller.birthDate.value = picked;
-                      },
-                    ),
-                  ),
+                      value: controller.birthDate.value,
+                      firstDate: DateTime(1950),
+                      lastDate: now,
+                      initialPickerDate: DateTime(now.year - 20),
+                      onChanged: (d) => controller.birthDate.value = d,
+                    );
+                  }),
                   // لا مدن في الخادم: الحقل يفتح قائمة فارغة — نخفيه كما في إنشاء الحساب.
                   Obx(
                     () => controller.cities.isEmpty
@@ -965,10 +960,6 @@ class _ProfileDropdown<T> extends StatelessWidget {
       onChanged: (v) => onChanged?.call(v),
     );
   }
-}
-
-String _formatDate(DateTime d) {
-  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
 class MyCoursesView extends GetView<MyCoursesController> {

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 
+import '../../../core/cache/memory_cache.dart';
 import '../../../core/data/repositories/notification_repository.dart';
 import '../../../core/locale/locale_request_guard.dart';
 import '../../../core/models/app_models.dart';
@@ -10,8 +12,13 @@ import '../../../core/navigation/route_settle.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/session/remote_notification_sync.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../../routes/app_routes.dart';
 
 class NotificationsController extends GetxController with LatestLoadGuard, InitialLoadState, SettledLoad {
+  /// [routed]: أُنشئ من ربط المسار — المتحكم دائم فلا يُغلق بالرجوع، فنتحقق من بقاء الشاشة قبل الجلب.
+  NotificationsController({this.routed = false});
+
+  final bool routed;
   final NotificationRepository _repository = Get.find();
 
   final isLoading = true.obs;
@@ -26,14 +33,58 @@ class NotificationsController extends GetxController with LatestLoadGuard, Initi
 
   bool get hasUnread => items.any((n) => !n.isRead);
 
+  /// القائمة تبقى في الذاكرة بين فتحات الشاشة (المتحكم دائم حتى الخروج): فتحها من جديد خلال هذه المدة لا
+  /// يطلب الخادم ولا يعرض هيكل التحميل — كان كل دخول يبدأ من الصفر ولو بعد ثانية.
+  @visibleForTesting
+  static const staleAfter = Duration(minutes: 2);
+
+  DateTime? _loadedAt;
+
+  /// إشعار وصل (FCM) بعد آخر جلب ناجح: الفتح التالي يحدّث مهما كان عمر القائمة.
+  int _pushSeq = 0;
+  int _loadedPushSeq = -1;
+
+  bool get _needsRefresh {
+    final at = _loadedAt;
+    return at == null || _loadedPushSeq != _pushSeq || MemoryCache.now().difference(at) >= staleAfter;
+  }
+
   @override
   void onInit() {
     super.onInit();
-    afterRouteSettles(loadNotifications);
+    _seedFromDisk();
+    onOpened();
+  }
+
+  /// عند كل فتح للشاشة (أول مرة من [onInit]، وبعدها من ربط المسار).
+  void onOpened() {
+    if (!_needsRefresh) return;
+    afterRouteSettles(() {
+      // رجوع سريع قبل انتهاء حركة الفتح: لا طلب لشاشة لم تعد ظاهرة.
+      if (routed && Get.currentRoute != AppRoutes.notifications) return;
+      loadNotifications();
+    });
+  }
+
+  /// وصل إشعار: الشاشة الظاهرة تتحدّث فوراً، وإلا يتحدّث الفتح التالي — بلا طلب لكل إشعار والشاشة مغلقة.
+  Future<void> onPushReceived() async {
+    _pushSeq++;
+    if (Get.currentRoute == AppRoutes.notifications) await loadNotifications();
+  }
+
+  /// آخر صفحة أولى محفوظة على القرص: تظهر فوراً بدل الهيكل، ثم يحدّثها الجلب بصمت.
+  void _seedFromDisk() {
+    final cached = _repository.cachedFirstPage(perPage: _perPage);
+    if (cached == null || cached.items.isEmpty) return;
+    items.assignAll(cached.items);
+    hasMore.value = cached.hasMore;
+    markLoaded();
+    isLoading.value = false;
   }
 
   Future<void> loadNotifications() async {
     final session = beginLoad();
+    final pushSeq = _pushSeq;
     isLoading.value = isInitialLoad;
     errorMessage.value = null;
     try {
@@ -44,6 +95,9 @@ class NotificationsController extends GetxController with LatestLoadGuard, Initi
         _page = 1;
         hasMore.value = result.hasMore;
         markLoaded();
+        _loadedAt = MemoryCache.now();
+        // إشعار وصل أثناء الطلب يبقي القائمة قديمة.
+        _loadedPushSeq = pushSeq;
       });
     } on ApiCancelledException {
       return;
@@ -125,7 +179,10 @@ class NotificationsController extends GetxController with LatestLoadGuard, Initi
   }
 
   void clearForLogout() {
+    beginLoad();
     resetInitialLoad();
+    _loadedAt = null;
+    _pushSeq++;
     items.clear();
     hasMore.value = true;
     errorMessage.value = null;

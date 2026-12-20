@@ -75,6 +75,7 @@ class _SlowSearch extends SearchRepository {
     int? instituteId,
     bool? featured,
     bool? verified,
+    CancelToken? cancelToken,
   }) async {
     await gate.future;
     return SearchResult(courses: sampleCourses());

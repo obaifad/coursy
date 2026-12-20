@@ -5,7 +5,9 @@ import 'package:get/get.dart';
 import 'package:my_app/core/locale/app_translations.dart';
 import 'package:my_app/core/navigation/route_motion_builder.dart';
 import 'package:my_app/routes/app_pages.dart';
-import 'package:my_app/routes/app_routes.dart';
+import 'package:my_app/modules/courses/controllers/courses_controller.dart';
+import 'package:my_app/modules/courses/views/courses_views.dart';
+import 'package:my_app/widgets/design_system.dart';
 import 'package:my_app/widgets/app_widgets.dart';
 
 import '../layout/fakes.dart';
@@ -26,6 +28,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     await registerFakes(loggedIn: true, locale: 'ar');
+    Get.put(CoursesController());
     await tester.pumpWidget(
       GetMaterialApp(
         translations: AppTranslations(),
@@ -35,7 +38,8 @@ void main() {
         home: const Scaffold(body: Text('home')),
       ),
     );
-    Get.toNamed<void>(AppRoutes.categoryCourses, arguments: {'id': 3, 'name': 'البرمجة'});
+    // صفحات الدورات صارت قائمة بطاقات بيضاء؛ شبكة Aurora باقية بديلاً في «كل الدورات».
+    Get.to<void>(() => const Scaffold(body: CoursesView(cardStyle: CourseCardStyle.auroraGlass)));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();

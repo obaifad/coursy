@@ -453,26 +453,18 @@ class _RegisterStepBody extends GetView<AuthController> {
               ),
             ],
             const SizedBox(height: 16),
-            Obx(
-              () => RegisterDateField(
+            Obx(() {
+              final now = DateTime.now();
+              return TypedDateField(
                 label: 'birth_date'.tr,
-                value: controller.birthDate.value == null
-                    ? null
-                    : AuthController.formatBirthDate(controller.birthDate.value!),
+                value: controller.birthDate.value,
                 errorText: _fieldError('birthDate'),
-                onTap: () async {
-                  final now = DateTime.now();
-                  final maxBirthDate = DateTime(now.year - 10, now.month, now.day);
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: DateTime(now.year - 20),
-                    firstDate: DateTime(1950),
-                    lastDate: maxBirthDate,
-                  );
-                  if (picked != null) controller.birthDate.value = picked;
-                },
-              ),
-            ),
+                firstDate: DateTime(1950),
+                lastDate: DateTime(now.year - 10, now.month, now.day),
+                initialPickerDate: DateTime(now.year - 20),
+                onChanged: (d) => controller.birthDate.value = d,
+              );
+            }),
           ],
         );
       default:

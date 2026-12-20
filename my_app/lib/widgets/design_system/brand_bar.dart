@@ -262,29 +262,13 @@ class _BrandBarExpandedArea extends StatelessWidget {
   }
 }
 
-/// خلفية الرأس الأصلي: تدرّج الهوية، نقش نقاط خفيف، وتعتيم يزداد نحو الأسفل.
+/// خلفية الرأس: تدرّج اللون الأساسي نفسه الذي في رأس «حسابي» ([AppGradients.primary]) — كان تدرّج البانر
+/// مع نقش وتعتيم داكن، فبدا الرأس أغمق من بقية التطبيق.
 class _BrandBarBackground extends StatelessWidget {
   const _BrandBarBackground();
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppGradients.heroBanner),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const BrandBannerPattern(),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.black.withValues(alpha: 0.05), Colors.black.withValues(alpha: 0.38)],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return const DecoratedBox(decoration: BoxDecoration(gradient: AppGradients.primary));
   }
 }

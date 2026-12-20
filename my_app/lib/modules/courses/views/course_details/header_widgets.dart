@@ -1,35 +1,5 @@
 part of '../course_details_view.dart';
 
-class _HeroBadge extends StatelessWidget {
-  const _HeroBadge({required this.icon, required this.label, required this.color});
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 16),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: AppTextSize.xs),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _AttributeBadges extends StatelessWidget {
   const _AttributeBadges({required this.item});
   final CourseModel item;
@@ -37,17 +7,7 @@ class _AttributeBadges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badges = <Widget>[
-      if (item.categoryName != null)
-        _DetailBadge(
-          icon: Icons.category_rounded,
-          label: item.categoryName!,
-          onTap: item.categoryId != null
-              ? () => Get.toNamed(
-                  AppRoutes.categoryCourses,
-                  arguments: {'id': item.categoryId, 'name': item.categoryName},
-                )
-              : null,
-        ),
+      // التصنيف يظهر فوق العنوان في الرأس — لا يتكرر هنا.
       if (item.language != null && item.language!.isNotEmpty)
         _DetailBadge(
           icon: Icons.language_rounded,
@@ -66,15 +26,14 @@ class _AttributeBadges extends StatelessWidget {
 }
 
 class _DetailBadge extends StatelessWidget {
-  const _DetailBadge({required this.icon, required this.label, this.onTap});
+  const _DetailBadge({required this.icon, required this.label});
 
   final IconData icon;
   final String label;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final child = Container(
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: AppColors.indicatorFill, borderRadius: BorderRadius.circular(AppRadius.sm)),
       child: Row(
@@ -89,9 +48,6 @@ class _DetailBadge extends StatelessWidget {
         ],
       ),
     );
-
-    if (onTap == null) return child;
-    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppRadius.sm), child: child);
   }
 }
 
@@ -103,15 +59,14 @@ class _QuickStatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // لا خانة «—» لمستوى غير محدد، ولا «بدون شهادة» بأيقونة ✕ (معلومة سلبية لا تفيد الطالب).
     final stats = <_StatItem>[
-      _StatItem(Icons.bar_chart_rounded, item.level),
+      if ((item.levelCode ?? '').trim().isNotEmpty) _StatItem(Icons.bar_chart_rounded, item.level),
       if (item.studyType != null && item.studyType!.isNotEmpty) _StatItem(Icons.laptop_mac_rounded, item.studyType!),
-      _StatItem(
-        item.certificateAvailable ? Icons.verified_rounded : Icons.cancel_outlined,
-        item.certificateAvailable ? 'course_certificate_yes'.tr : 'course_certificate_no'.tr,
-        highlighted: item.certificateAvailable,
-      ),
+      if (item.certificateAvailable)
+        _StatItem(Icons.verified_rounded, 'course_certificate_yes'.tr, highlighted: true),
     ];
+    if (stats.isEmpty) return const SizedBox.shrink();
 
     return SoftCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -176,7 +131,10 @@ class _StatTile extends StatelessWidget {
   /// («Intermedi / ate») — فتُصغَّر حتى تتسع كاملة بدل ذلك.
   Widget _label(BuildContext context, double width) {
     final style = DefaultTextStyle.of(context).style.merge(_style);
-    final painter = TextPainter(textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context));
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
     var widest = 0.0;
     for (final word in stat.label.split(RegExp(r'\s+'))) {
       painter
@@ -266,20 +224,29 @@ class _CourseDateTimeline extends StatelessWidget {
         _TimelineStep(
           icon: Icons.hourglass_bottom_rounded,
           title: 'course_registration_deadline'.tr,
-          date: JsonHelpers.formatDisplayDate(item.registrationDeadline),
+          date: JsonHelpers.formatFullDate(item.registrationDeadline),
         ),
-      if (item.startDate != null)
+      // جلسة يوم واحد: سطر «تاريخ الجلسة» بدل بدء وانتهاء بنفس التاريخ.
+      if (item.isSingleDay)
         _TimelineStep(
-          icon: Icons.play_circle_outline_rounded,
-          title: 'course_start_date'.tr,
-          date: JsonHelpers.formatDisplayDate(item.startDate),
-        ),
-      if (item.endDate != null)
-        _TimelineStep(
-          icon: Icons.flag_rounded,
-          title: 'course_end_date'.tr,
-          date: JsonHelpers.formatDisplayDate(item.endDate),
-        ),
+          icon: Icons.event_rounded,
+          title: 'course_session_date'.tr,
+          date: JsonHelpers.formatFullDate(item.startDate),
+        )
+      else ...[
+        if (item.startDate != null)
+          _TimelineStep(
+            icon: Icons.play_circle_outline_rounded,
+            title: 'course_start_date'.tr,
+            date: JsonHelpers.formatFullDate(item.startDate),
+          ),
+        if (item.endDate != null)
+          _TimelineStep(
+            icon: Icons.flag_rounded,
+            title: 'course_end_date'.tr,
+            date: JsonHelpers.formatFullDate(item.endDate),
+          ),
+      ],
     ];
 
     // المدة وعدد الجلسات بجانب التواريخ (كانا في بطاقة المعلومات السريعة).
@@ -415,13 +382,25 @@ class _CourseHeroImage extends StatelessWidget {
       builder: (context, constraints) {
         final w = constraints.maxWidth.isFinite ? constraints.maxWidth : null;
         final h = constraints.maxHeight.isFinite ? constraints.maxHeight : null;
-        return AppNetworkImage(
-          url: url,
-          width: w,
-          height: h,
-          fit: BoxFit.cover,
-          ignorePointer: true,
-          errorWidget: _fallback(),
+        // الملصق كاملاً (contain) بلا قصّ حوافه، وخلفه نسخة مموّهة منه تملأ الفراغ الجانبي بألوانه.
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.decal),
+                child: AppNetworkImage(url: url, width: w, height: h, fit: BoxFit.cover, ignorePointer: true),
+              ),
+            ),
+            AppNetworkImage(
+              url: url,
+              width: w,
+              height: h,
+              fit: BoxFit.contain,
+              ignorePointer: true,
+              errorWidget: _fallback(),
+            ),
+          ],
         );
       },
     );
@@ -434,9 +413,8 @@ class _CourseHeroImage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const BrandBannerPattern(),
-          // في الثلث العلوي: العنوان واسم المعهد والتقييم تُكتب في النصف السفلي من الغلاف.
           Align(
-            alignment: const Alignment(0, -0.45),
+            alignment: Alignment.center,
             child: Icon(Icons.school_rounded, color: Colors.white.withValues(alpha: 0.35), size: 56),
           ),
         ],
@@ -451,4 +429,239 @@ bool _hasTimelineDates(CourseModel item) {
       item.endDate != null ||
       (item.durationHours ?? 0) > 0 ||
       (item.sessionsCount ?? 0) > 0;
+}
+
+/// زر الرجوع فوق الغلاف: دائرة بيضاء بظل خفيف، مثل زر المفضلة المقابل له.
+class _HeroBackButton extends StatelessWidget {
+  const _HeroBackButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final label = MaterialLocalizations.of(context).backButtonTooltip;
+    return Center(
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(context).maybePop(),
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.92),
+                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
+                  ),
+                  child: const SizedBox.square(
+                    dimension: 38,
+                    // arrow_back ينعكس مع اتجاه اللغة: → بالعربية.
+                    child: Icon(Icons.arrow_back_rounded, size: 20, color: AppColors.textPrimary),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// الورقة البيضاء تحت الغلاف: التصنيف (ومميّزة)، العنوان، المعهد بشعاره وتوثيقه، ثم التاريخ والوقت ونمط
+/// الدراسة في صف واحد بفواصل رأسية رفيعة. بلا تقييم هنا (له تبويب التقييمات).
+class _CourseHeaderSheet extends StatelessWidget {
+  const _CourseHeaderSheet({required this.item});
+
+  final CourseModel item;
+
+  static const Color _ink = Color(0xFF1A1A2E);
+  static const Color _muted = Color(0xFF6B6B80);
+  static const Color _lavender = Color(0xFFF1EEFF);
+  static const Color _violet = AppColors.primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = AppLayout.readableInset(context);
+    final category = item.categoryName?.trim() ?? '';
+    final pills = <Widget>[
+      // الضغط على التصنيف يفتح دوراته (كانت شارة التصنيف تحت التبويبات تفعل ذلك).
+      if (category.isNotEmpty)
+        _SheetPill(
+          icon: courseCategoryIcon(category, rounded: true),
+          label: category,
+          onTap: item.categoryId != null
+              ? () => Get.toNamed(AppRoutes.categoryCourses, arguments: {'id': item.categoryId, 'name': category})
+              : null,
+        ),
+      if (item.isFeatured)
+        _SheetPill(icon: Icons.star_rounded, label: 'featured_course'.tr, iconColor: AppColors.ratingStar),
+    ];
+    final meta = _metaItems(item);
+
+    return ColoredBox(
+      color: Colors.white,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(inset, 2, inset, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (pills.isNotEmpty) ...[Wrap(spacing: 6, runSpacing: 6, children: pills), const SizedBox(height: 10)],
+            BidiText(
+              item.title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.tajawal(fontSize: AppTextSize.xl, fontWeight: FontWeight.w800, height: 1.3, color: _ink),
+            ),
+            if (meta.isNotEmpty) ...[const SizedBox(height: 10), _SheetMetaRow(items: meta)],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static List<(IconData, String)> _metaItems(CourseModel item) {
+    final start = item.startDayMonth;
+    // جلسة يوم واحد: «24 كانون الأول» لا «24 كانون الأول – 24 كانون الأول».
+    final end = item.isSingleDay ? null : JsonHelpers.formatDayMonth(item.endDate);
+    final date = switch ((start, end)) {
+      (final String s, final String e) => '$s – $e',
+      (final String s, null) => s,
+      (null, final String e) => e,
+      _ => null,
+    };
+    final time = _sharedTimeRange(item.schedules);
+    final mode = item.studyType;
+    return [
+      if (date != null) (Icons.calendar_today_rounded, date),
+      if (time != null) (Icons.schedule_rounded, time),
+      if (mode != null && mode.isNotEmpty) (item.isOnline ? Icons.wifi_rounded : Icons.location_on_outlined, mode),
+    ];
+  }
+
+  /// وقت الجلسات إن كان واحداً في كل الأيام: «2:00 – 4:00 ظهراً». أوقات مختلفة → لا شيء
+  /// (وقت أول جلسة وحده كان يُضلّل عن باقي الأيام؛ الجدول الكامل في تبويبه).
+  static String? _sharedTimeRange(List<ScheduleModel> schedules) {
+    if (schedules.isEmpty) return null;
+    final first = schedules.first;
+    final same = schedules.every(
+      (s) => s.startTime.trim() == first.startTime.trim() && s.endTime.trim() == first.endTime.trim(),
+    );
+    if (!same) return null;
+    final start = _clock(first.startTime);
+    if (start == null) return null;
+    final end = _clock(first.endTime);
+    if (end == null) return '${start.$1} ${start.$2}';
+    if (start.$2 == end.$2) return '${start.$1} – ${end.$1} ${end.$2}';
+    return '${start.$1} ${start.$2} – ${end.$1} ${end.$2}';
+  }
+
+  /// «14:00» ← («2:00», «ظهراً» / «PM»).
+  static (String, String)? _clock(String raw) {
+    final parts = raw.trim().split(':');
+    final h = int.tryParse(parts.first);
+    if (h == null || h < 0 || h > 23) return null;
+    final m = parts.length > 1 ? parts[1].padLeft(2, '0').substring(0, 2) : '00';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    final period = h < 12 ? 'time_morning'.tr : (h < 15 ? 'time_noon'.tr : 'time_evening'.tr);
+    return ('$h12:$m', period);
+  }
+}
+
+class _SheetPill extends StatelessWidget {
+  const _SheetPill({required this.icon, required this.label, this.iconColor, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final Color? iconColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = _pill();
+    if (onTap == null) return pill;
+    // مساحة لمس 48 حول الكبسولة الصغيرة.
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppCorners.full,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(widthFactor: 1, child: pill),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill() {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: _CourseHeaderSheet._lavender, borderRadius: AppCorners.full),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: iconColor ?? _CourseHeaderSheet._violet),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.tajawal(
+                fontSize: AppTextSize.xs,
+                fontWeight: FontWeight.w700,
+                height: 1.3,
+                color: _CourseHeaderSheet._violet,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetMetaRow extends StatelessWidget {
+  const _SheetMetaRow({required this.items});
+
+  final List<(IconData, String)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppFonts.tajawal(
+      fontSize: AppTextSize.xs,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+      color: _CourseHeaderSheet._muted,
+    );
+    final children = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      if (i > 0) {
+        children.add(
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10),
+            child: SizedBox(height: 14, child: VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE7E6F2))),
+          ),
+        );
+      }
+      final (icon, text) = items[i];
+      children.add(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: _CourseHeaderSheet._muted),
+            const SizedBox(width: 4),
+            Text(text, maxLines: 1, style: style),
+          ],
+        ),
+      );
+    }
+    // Wrap: على الشاشات الضيقة أو الخط الكبير ينزل العنصر الأخير لسطر ثانٍ بدل أن يُقصّ.
+    return Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 6, children: children);
+  }
 }

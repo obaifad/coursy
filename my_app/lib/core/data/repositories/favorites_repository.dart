@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 
 import '../../config/app_debug_log.dart';
@@ -13,6 +14,10 @@ class FavoritesRepository extends GetxService {
 
   final ApiClient _client;
   final StudentIdResolver _studentIdResolver;
+
+  /// إضافة/إزالة المفضلة لا تنتظر مهلة الشبكة العامة (حتى 45 ثانية): القلب يُظهر النتيجة فوراً ويرجع خلال 10.
+  static const mutationTimeout = Duration(seconds: 10);
+  static final _mutationOptions = Options(sendTimeout: mutationTimeout, receiveTimeout: mutationTimeout);
 
   void _log(String action, dynamic body, {String? path}) {
     if (path != null) AppDebugLog.repo('Favorites', '$action $path');
@@ -55,7 +60,7 @@ class FavoritesRepository extends GetxService {
     final path = courseId != null
         ? ApiEndpoints.courseFavorite(courseId)
         : ApiEndpoints.resourceById(ApiEndpoints.studentFavorites, favoriteId);
-    await _client.handle(() => _client.delete(path), (raw) {
+    await _client.handle(() => _client.delete(path, options: _mutationOptions), (raw) {
       _log('REMOVE', normalizeApiBody(raw), path: path);
       return null;
     });
@@ -64,7 +69,7 @@ class FavoritesRepository extends GetxService {
   /// `POST /courses/{id}/favorite` فقط (المسار البديل `/student/courses/{id}/favorite` غير موجود على الخادم).
   Future<Map<String, dynamic>> _postCourseFavorite(int courseId) {
     final path = ApiEndpoints.courseFavorite(courseId);
-    return _client.handle(() => _client.post(path, data: const <String, dynamic>{}), (raw) {
+    return _client.handle(() => _client.post(path, data: const <String, dynamic>{}, options: _mutationOptions), (raw) {
       final body = normalizeApiBody(raw);
       _log('ADD', body, path: path);
       if (body is Map<String, dynamic>) return body;

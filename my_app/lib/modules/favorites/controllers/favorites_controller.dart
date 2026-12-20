@@ -135,8 +135,9 @@ class FavoritesController extends GetxController with InitialLoadState {
     }
   }
 
-  /// [refreshAll] = false: يجلب فقط الدورات الجديدة في المفضلة (بعد إضافة/حذف) ويُبقي المحمّلة.
-  /// الجلب على دفعات متوازية بدل طلب متسلسل لكل دورة.
+  /// [refreshAll] = false: يُبقي الدورات المعروضة ويضيف الجديدة فقط (بعد إضافة/حذف).
+  /// الدورة تأتي مضمّنة في رد المفضلة نفسه (`GET /student/favorites`)، فلا طلب لكل دورة؛ الجلب بالمعرّف
+  /// احتياط فقط لمفضلة بلا دورة مضمّنة (إضافة لم يؤكدها الخادم بعد)، على دفعات متوازية.
   Future<void> _hydrateCoursesFromService({required bool refreshAll}) async {
     final ids = _favoritesService.allCourseIds;
     if (ids.isEmpty) {
@@ -146,8 +147,30 @@ class FavoritesController extends GetxController with InitialLoadState {
 
     final shown = {for (final c in courses) c.id: c};
     final known = refreshAll ? <int, CourseModel>{} : shown;
-    final missing = ids.where((id) => !known.containsKey(id)).toList();
+    final embedded = <int, CourseModel>{
+      for (final id in ids)
+        if (_favoritesService.findCourse(id)?.course case final course?) id: course,
+    };
     final fetched = <int, CourseModel>{};
+
+    final fromEmbedded = [
+      for (final id in ids)
+        if (!known.containsKey(id) && embedded[id] != null) embedded[id]!,
+    ];
+    if (fromEmbedded.isNotEmpty) {
+      try {
+        for (final course in await _courseRepository.enrich(fromEmbedded)) {
+          fetched[course.id] = course;
+        }
+      } catch (_) {
+        for (final course in fromEmbedded) {
+          fetched[course.id] = course;
+        }
+      }
+    }
+
+    final missing = ids.where((id) => !known.containsKey(id) && !embedded.containsKey(id)).toList();
+    var fetchedById = 0;
     for (var i = 0; i < missing.length; i += _parallelFetches) {
       final end = (i + _parallelFetches).clamp(0, missing.length);
       final results = await Future.wait(
@@ -162,12 +185,15 @@ class FavoritesController extends GetxController with InitialLoadState {
             ),
       );
       for (final course in results) {
-        if (course != null) fetched[course.id] = course;
+        if (course != null) {
+          fetched[course.id] = course;
+          fetchedById++;
+        }
       }
     }
 
-    // مفضلة موجودة لكن لم تُجلب أي دورة منها: غالباً انقطاع شبكة، لا قائمة فارغة.
-    if (known.isEmpty && missing.isNotEmpty && fetched.isEmpty) {
+    // مفضلة موجودة لكن لم تُعرض أي دورة منها: غالباً انقطاع شبكة، لا قائمة فارغة.
+    if (known.isEmpty && embedded.isEmpty && missing.isNotEmpty && fetchedById == 0) {
       throw ApiException('connection_error'.tr);
     }
 
@@ -175,20 +201,24 @@ class FavoritesController extends GetxController with InitialLoadState {
     // دورة فشل تحديثها (شبكة متقطعة) تبقى بآخر بيانات معروضة بدل أن تختفي من المفضلة.
     courses.assignAll([
       for (final id in current)
-        if (known[id] ?? fetched[id] ?? shown[id] case final course?) course,
+        if (known[id] ?? fetched[id] ?? shown[id] ?? embedded[id] case final course?) course,
     ]);
   }
 
-  Future<void> removeCourse(CourseModel course) async {
-    if (removingIds.contains(course.id)) return;
+  /// يزيل الدورة (تختفي فوراً) ويرجع true إن أكّد الخادم الإزالة؛ false إن فشلت فرجعت الدورة إلى القائمة.
+  Future<bool> removeCourse(CourseModel course) async {
+    if (removingIds.contains(course.id)) return false;
     removingIds.add(course.id);
     try {
-      // الشاشة تعرض «أُزيلت» مع «تراجع» — بلا تنبيه ثانٍ من الخدمة.
-      await _favoritesService.toggleCourse(course.id, showFeedback: false);
+      final stillFavorite = await _favoritesService.setCourseFavorite(course.id, false, course: course);
+      return !stillFavorite;
     } finally {
       removingIds.remove(course.id);
     }
   }
+
+  /// «تراجع»: إضافة صريحة (التبديل كان يزيلها إن فشلت الإزالة قبله). الدورة تعود فوراً ببياناتها.
+  Future<bool> addCourse(CourseModel course) => _favoritesService.setCourseFavorite(course.id, true, course: course);
 
   void clearForLogout() {
     resetInitialLoad();

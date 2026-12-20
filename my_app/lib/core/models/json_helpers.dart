@@ -206,6 +206,14 @@ abstract final class JsonHelpers {
     return '${date.day} ${months[date.month - 1]}';
   }
 
+  /// «24 كانون الأول 2026» / «24 December 2026» — نفس شكل «24 كانون الأول» في رأس الدورة مع السنة.
+  static String formatFullDate(String? value) {
+    final date = tryParseDateOnly(value);
+    if (date == null) return formatDisplayDate(value);
+    final months = isArabicLocale() ? _monthsAr : _monthsEn;
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
   /// يحلّل تاريخاً من API (YYYY-MM-DD أو ISO-8601) للمقارنة اليومية.
   static DateTime? tryParseDateOnly(String? value) {
     if (value == null || value.trim().isEmpty) return null;
