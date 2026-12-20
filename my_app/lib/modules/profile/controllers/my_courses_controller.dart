@@ -72,7 +72,7 @@ class MyCoursesController extends GetxController with LatestLoadGuard, InitialLo
     try {
       // كل الصفحات (50 في الطلب): كانت الصفحة الأولى وحدها تُعرض، فمن له أكثر من 50 حجزاً لا يرى الباقي
       // والشارة تقف عند 50. القائمة بلا «تحميل المزيد» (مقسومة على تبويبات بالحالة)، فتلزمها كلها.
-      final all = await _repository.fetchEnrollments();
+      final all = await _repository.fetchEnrollmentsShared();
       applyIfCurrent(session, () {
         enrollments.assignAll(all);
         markLoaded();
@@ -94,7 +94,12 @@ class MyCoursesController extends GetxController with LatestLoadGuard, InitialLo
   Future<void> _refreshPaymentAvailability(List<EnrollmentModel> items) async {
     if (!Get.isRegistered<PaymentRepository>()) return;
     final repo = Get.find<PaymentRepository>();
-    final candidates = items.where((e) => e.canPay && !inAppPaymentBlocked(e)).toList();
+    // ما ثبت أنه متاح لا يُعاد طلبه عند كل فتح لـ«دوراتي» (كان طلباً لكل حجز). غير المتاح يُعاد فحصه (قد يربط
+    // المعهد شام كاش لاحقاً). صفحة الدفع تجلب التفاصيل حيّة دائماً، والحجز المدفوع يسقط هنا عبر canPay.
+    final candidates = items
+        .where((e) => e.canPay && !inAppPaymentBlocked(e) && paymentAvailable[e.id] != true)
+        .toList();
+    if (candidates.isEmpty) return;
     await Future.wait(
       candidates.map((e) async {
         try {
@@ -183,6 +188,7 @@ class MyCoursesController extends GetxController with LatestLoadGuard, InitialLo
     resetInitialLoad();
     enrollments.clear();
     cancellingIds.clear();
+    paymentAvailable.clear();
     errorMessage.value = null;
     isLoading.value = false;
   }

@@ -8,7 +8,9 @@ import '../storage/token_storage.dart';
 class AuthGuard {
   static bool get isLoggedIn => Get.find<TokenStorage>().isLoggedIn;
 
-  static Future<bool> requireLogin({String? message}) async {
+  /// [resumeAfterLogin]: إن سجّل الضيف دخوله من النافذة يرجع true فيكتمل الإجراء (مثل إضافة المفضلة) بلا ضغطة
+  /// ثانية. افتراضياً false: الحجز والتقييم يبقيان كما هما (لا يُنفَّذان تلقائياً بعد الدخول).
+  static Future<bool> requireLogin({String? message, bool resumeAfterLogin = false}) async {
     if (isLoggedIn) return true;
     final result = await Get.dialog<bool>(
       AlertDialog(
@@ -26,6 +28,7 @@ class AuthGuard {
     );
     if (result == true) {
       await Get.toNamed(AppRoutes.login);
+      if (resumeAfterLogin) return isLoggedIn;
     }
     return false;
   }

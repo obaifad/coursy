@@ -215,6 +215,41 @@ class AppSliverBoardingSkeleton extends StatelessWidget {
   }
 }
 
+/// هيكل قوائم الدورات بالبطاقة البيضاء الأفقية ([CourseListCard]): كل الدورات، التصنيف، المفضلة.
+class AppSliverCourseListSkeleton extends StatelessWidget {
+  const AppSliverCourseListSkeleton({super.key, this.itemCount = 4, this.padding = const EdgeInsets.all(16)});
+
+  final int itemCount;
+  final EdgeInsetsGeometry padding;
+
+  static final CourseModel _placeholder = CourseModel.fromJson({
+    'id': 0,
+    'title_ar': 'دورة تدريبية بعنوان من سطرين',
+    'title_en': 'A training course with a two-line title',
+    'price': '100000',
+    'category': {'id': 0, 'name_ar': 'التصنيف', 'name_en': 'Category'},
+    'level': 'beginner',
+    'institute_name': 'Institute name',
+    'start_date': '2026-10-22',
+    'end_date': '2026-12-17',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeletonizer.sliver(
+      enabled: true,
+      child: SliverPadding(
+        padding: padding,
+        sliver: SliverList.separated(
+          itemCount: itemCount,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (_, __) => CourseListCard(course: _placeholder),
+        ),
+      ),
+    );
+  }
+}
+
 /// هيكل قوائم البطاقات الصفّية ([AppRowCard]) — نفس الارتفاع والصورة في جهة البداية.
 class AppRowListSkeleton extends StatelessWidget {
   const AppRowListSkeleton({super.key, this.itemCount = 6, this.padding = const EdgeInsets.all(16)});

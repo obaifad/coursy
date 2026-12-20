@@ -43,19 +43,60 @@ class EnrollmentRepository extends GetxService {
     return fetchAllPages(_client, ApiEndpoints.studentEnrollments, EnrollmentModel.fromJson, strict: false);
   }
 
+  Future<List<EnrollmentModel>>? _sharedInFlight;
+  List<EnrollmentModel>? _lastShared;
+  DateTime? _lastSharedAt;
+  int _sharedGeneration = 0;
+
+  /// [fetchEnrollments] مشتركاً: من يطلب أثناء جلب جارٍ ينتظر نفس الجلب (عند فتح التطبيق كانت «دوراتي»
+  /// والمزامنة تجلبان كل الصفحات معاً). مع [maxAge] تُعاد آخر قائمة إن كانت أحدث منه — صفحة الدورة كانت
+  /// تنزّل كل حجوزات الطالب عند كل فتح لتعرف حجزاً واحداً.
+  Future<List<EnrollmentModel>> fetchEnrollmentsShared({Duration maxAge = Duration.zero}) {
+    final last = _lastShared;
+    final at = _lastSharedAt;
+    if (maxAge > Duration.zero && last != null && at != null && DateTime.now().difference(at) < maxAge) {
+      return Future<List<EnrollmentModel>>.value(last);
+    }
+    final running = _sharedInFlight;
+    if (running != null) return running;
+    final generation = _sharedGeneration;
+    final future = fetchEnrollments().then((list) {
+      if (generation == _sharedGeneration) {
+        _lastShared = list;
+        _lastSharedAt = DateTime.now();
+      }
+      return list;
+    });
+    _sharedInFlight = future;
+    future.whenComplete(() {
+      if (identical(_sharedInFlight, future)) _sharedInFlight = null;
+    }).ignore();
+    return future;
+  }
+
+  /// بعد حجز/إلغاء/دفع أو خروج: لا تُعاد القائمة المحفوظة، ولا يُحفظ رد جلب بدأ قبل التغيير.
+  void invalidateShared() {
+    _sharedGeneration++;
+    _sharedInFlight = null;
+    _lastShared = null;
+    _lastSharedAt = null;
+  }
+
   /// الخادم يأخذ الطالب من التوكن ويحدد حالة التسجيل والدفع بنفسه — لا يُرسل شيء في الجسم.
   /// 201 لتسجيل جديد، و200 إن كان الطالب مسجلاً من قبل.
   Future<EnrollmentModel> enrollInCourse(int courseId) {
+    invalidateShared();
     return _client.handle(
       () => _client.post(ApiEndpoints.enrollByCourse(courseId), data: const <String, dynamic>{}),
       _parseEnrollment,
-    );
+    ).whenComplete(invalidateShared);
   }
 
   Future<EnrollmentModel> cancelEnrollment(int enrollmentId) async {
+    invalidateShared();
     return _client.handle(
       () => _client.post(ApiEndpoints.studentCancelEnrollment(enrollmentId), data: const <String, dynamic>{}),
       _parseEnrollment,
-    );
+    ).whenComplete(invalidateShared);
   }
 }

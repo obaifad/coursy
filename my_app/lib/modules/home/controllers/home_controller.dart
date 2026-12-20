@@ -162,7 +162,8 @@ class HomeController extends GetxController with LatestLoadGuard {
 
   Future<void> reloadLocalizedData() => loadHome(forceRefresh: true, refreshStatic: true);
 
-  static const _staleAfter = Duration(minutes: 2);
+  /// العودة للرئيسية (من تبويب آخر أو من الخلفية) تعيد ~5 طلبات: كانت كل دقيقتين. السحب للتحديث فوري دائماً.
+  static const _staleAfter = Duration(minutes: 5);
   DateTime? _lastLoadedAt;
 
   /// إعادة تحميل عند العودة للرئيسية فقط إن مرّ [_staleAfter] على آخر تحميل.

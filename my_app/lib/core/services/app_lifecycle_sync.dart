@@ -15,7 +15,9 @@ import 'push_notification_service.dart';
 /// مزامنة عند العودة للتطبيق + مراقبة دورية (احتياطية) لحالة التسجيل.
 /// المصدر الأساسي للتحديثات هو FCM — الاستطلاع هنا متباعد لتوفير البطارية والباقة.
 class AppLifecycleSync extends GetxService with WidgetsBindingObserver {
-  static const _pollInterval = Duration(minutes: 2);
+  /// احتياطي لـ FCM (والعودة للتطبيق تفحص فوراً): كان كل دقيقتين = طلبان لكل مستخدم مفتوح.
+  @visibleForTesting
+  static const pollInterval = Duration(minutes: 10);
 
   Timer? _pollTimer;
   bool _isForeground = true;
@@ -69,7 +71,7 @@ class AppLifecycleSync extends GetxService with WidgetsBindingObserver {
   void _startPolling() {
     if (!_isForeground || !Get.find<TokenStorage>().isLoggedIn) return;
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(_pollInterval, (_) {
+    _pollTimer = Timer.periodic(pollInterval, (_) {
       if (!_isForeground || !Get.find<TokenStorage>().isLoggedIn) return;
       unawaited(_pollEnrollments(force: true));
     });

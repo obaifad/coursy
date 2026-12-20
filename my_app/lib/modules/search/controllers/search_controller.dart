@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:get/get.dart';
 
 import '../../../core/data/repositories/category_repository.dart';
@@ -156,6 +157,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     if (text.isEmpty && !hasActiveFilters) {
       // جلسة جديدة تُبطل بحثاً سابقاً ما زال جارياً — كانت نتائجه تعود بعد مسح الحقل.
       beginLoad();
+      _searchCancel = _renew(_searchCancel);
       _clearResults();
       errorMessage.value = null;
       isSearching.value = false;
@@ -170,6 +172,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     errorMessage.value = null;
 
     final session = beginLoad();
+    final cancel = _searchCancel = _renew(_searchCancel);
     final scope = selectedScope.value;
     final filters = appliedFilters;
     final countsKey = _keyFor(text, filters);
@@ -178,9 +181,9 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     final needsCounts = scope != SearchScope.all && keyChanged;
 
     try {
-      final scopedFuture = _search(text, scope, filters);
+      final scopedFuture = _search(text, scope, filters, cancelToken: cancel);
       final countsFuture = needsCounts
-          ? _search(text, SearchScope.all, filters).then<SearchResult?>((r) => r, onError: (Object _) => null)
+          ? _search(text, SearchScope.all, filters, cancelToken: cancel).then<SearchResult?>((r) => r, onError: (Object _) => null)
           : Future<SearchResult?>.value();
       final result = await scopedFuture;
       final all = await countsFuture;
@@ -207,7 +210,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     }
   }
 
-  Future<SearchResult> _search(String text, SearchScope scope, SearchFilters filters) {
+  Future<SearchResult> _search(String text, SearchScope scope, SearchFilters filters, {CancelToken? cancelToken}) {
     return _searchRepository.search(
       query: text,
       scope: scope,
@@ -216,7 +219,17 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
       cityId: filters.cityId,
       level: filters.level,
       studyType: filters.studyType,
+      cancelToken: cancelToken,
     );
+  }
+
+  CancelToken? _searchCancel;
+  CancelToken? _previewCancel;
+
+  /// بحث أحدث يلغي الطلب السابق على الشبكة (كانت نتيجته تُهمل فقط والخادم يكمل تنفيذه).
+  CancelToken _renew(CancelToken? previous) {
+    if (previous != null && !previous.isCancelled) previous.cancel('superseded');
+    return CancelToken();
   }
 
   static String _keyFor(String text, SearchFilters f) =>
@@ -329,9 +342,10 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
 
   Future<void> _runPreview(String text, SearchFilters draft) async {
     final session = beginLoad('preview');
+    final cancel = _previewCancel = _renew(_previewCancel);
     final scope = selectedScope.value;
     try {
-      final result = await _search(text, scope, draft);
+      final result = await _search(text, scope, draft, cancelToken: cancel);
       applyIfCurrent(session, () => previewCount.value = _countIn(result, scope));
     } on ApiCancelledException {
       return;
@@ -347,6 +361,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
 
   void _resetPreview({int? count}) {
     _previewDebounce?.cancel();
+    _previewCancel = _renew(_previewCancel);
     beginLoad('preview');
     isPreviewing.value = false;
     previewCount.value = count;
@@ -356,6 +371,8 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   void onClose() {
     _debounce?.cancel();
     _previewDebounce?.cancel();
+    _searchCancel?.cancel('closed');
+    _previewCancel?.cancel('closed');
     queryController.removeListener(_onQueryChanged);
     queryController.dispose();
     super.onClose();

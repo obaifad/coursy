@@ -12,6 +12,7 @@ import '../../../widgets/app_widgets.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/interest_picker_sheet.dart';
 import 'login_page_metrics.dart';
+import '../../../core/utils/typed_date.dart';
 import '../../../theme/app_motion.dart';
 
 /// خلفية ناعمة متدرجة لشاشة التسجيل.
@@ -758,38 +759,137 @@ class RegisterInterestChips extends StatelessWidget {
   }
 }
 
-class RegisterDateField extends StatelessWidget {
-  const RegisterDateField({super.key, required this.label, required this.value, required this.onTap, this.errorText});
+/// حقل التاريخ: يُكتب باليد («يوم/شهر/سنة»، تُضاف «/» تلقائياً، ويُقبل «2000/9/1» أيضاً) ويترتّب عند الانتهاء،
+/// وأيقونة التقويم تفتح التقويم للاختيار. كان الحقل يفتح نافذة Flutter فقط، وكتابة التاريخ فيها ترفض
+/// أي صيغة غير صيغة اللغة بالضبط («التنسيق غير صالح»).
+class TypedDateField extends StatefulWidget {
+  const TypedDateField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    required this.firstDate,
+    required this.lastDate,
+    this.initialPickerDate,
+    this.errorText,
+  });
 
   final String label;
-  final String? value;
-  final VoidCallback onTap;
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+  final DateTime firstDate;
+  final DateTime lastDate;
+  final DateTime? initialPickerDate;
   final String? errorText;
 
   @override
+  State<TypedDateField> createState() => _TypedDateFieldState();
+}
+
+class _TypedDateFieldState extends State<TypedDateField> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.value == null ? '' : TypedDate.display(widget.value!),
+  );
+  final FocusNode _focus = FocusNode();
+  String? _localError;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant TypedDateField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final value = widget.value;
+    // قيمة من الخارج (التقويم أو بيانات محفوظة) تختلف عمّا في الحقل: نعرضها.
+    if (value != null && TypedDate.parse(_text.text) != value && !_focus.hasFocus) {
+      _text.text = TypedDate.display(value);
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_onFocusChange);
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  bool _inRange(DateTime d) => !d.isBefore(widget.firstDate) && !d.isAfter(widget.lastDate);
+
+  void _onChanged(String text) {
+    final date = TypedDate.parse(text);
+    final valid = date != null && _inRange(date);
+    widget.onChanged(valid ? date : null);
+    if (_localError != null && (valid || text.isEmpty)) setState(() => _localError = null);
+  }
+
+  /// عند الخروج من الحقل: يترتّب التاريخ الصحيح (01/09/2000)، ويظهر الخطأ لغير الصحيح.
+  void _onFocusChange() {
+    if (_focus.hasFocus) return;
+    final text = _text.text.trim();
+    if (text.isEmpty) {
+      setState(() => _localError = null);
+      return;
+    }
+    final date = TypedDate.parse(text);
+    setState(() {
+      if (date == null) {
+        _localError = 'date_invalid'.tr;
+      } else if (!_inRange(date)) {
+        _localError = 'date_out_of_range'.tr;
+      } else {
+        _localError = null;
+        _text.text = TypedDate.display(date);
+      }
+    });
+  }
+
+  Future<void> _pick() async {
+    _focus.unfocus();
+    final current = TypedDate.parse(_text.text);
+    final initial = current != null && _inRange(current) ? current : (widget.initialPickerDate ?? widget.lastDate);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isAfter(widget.lastDate) ? widget.lastDate : initial,
+      firstDate: widget.firstDate,
+      lastDate: widget.lastDate,
+      // الكتابة في الحقل نفسه؛ نافذة Flutter للتقويم فقط (كتابتها كانت ترفض الصيغ المألوفة).
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _localError = null;
+      _text.text = TypedDate.display(picked);
+    });
+    widget.onChanged(picked);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: InputDecorator(
-            decoration: RegisterDecor.fieldDecoration(
-              label: label,
-              errorText: errorText,
-              prefixIcon: const Icon(Icons.calendar_today_rounded, color: AppColors.primary),
-            ),
-            child: Text(
-              value ?? 'pick_date'.tr,
-              style: AppFonts.tajawal(
-                fontWeight: FontWeight.w700,
-                color: value == null ? AppColors.textSecondary : AppColors.textPrimary,
-              ),
-            ),
-          ),
+    return TextField(
+      controller: _text,
+      focusNode: _focus,
+      keyboardType: TextInputType.datetime,
+      // الأرقام من اليسار إلى اليمين حتى بالعربية: «01/09/2000».
+      textDirection: TextDirection.ltr,
+      textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
+      inputFormatters: [LengthLimitingTextInputFormatter(12), const TypedDateInputFormatter()],
+      onChanged: _onChanged,
+      onSubmitted: (_) => _focus.unfocus(),
+      style: AppFonts.tajawal(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+      decoration: RegisterDecor.fieldDecoration(
+        label: widget.label,
+        hint: 'date_typed_hint'.tr,
+        errorText: _localError ?? widget.errorText,
+        prefixIcon: IconButton(
+          tooltip: 'pick_date'.tr,
+          icon: const Icon(Icons.calendar_today_rounded, color: AppColors.primary),
+          onPressed: _pick,
         ),
-      ],
+      ),
     );
   }
 }

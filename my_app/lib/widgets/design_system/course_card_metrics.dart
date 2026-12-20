@@ -256,7 +256,7 @@ class CourseAuroraSpec {
 
 /// تصميم بطاقات صفحة «كل الدورات»: [auroraGlass] (الافتراضي) شبكة عمودين، و[boardingPass] قائمة بطاقات
 /// التذكرة الأفقية التي سبقته — محفوظة كما هي للرجوع إليها بتغيير قيمة واحدة: `CoursesView.defaultCardStyle`.
-enum CourseCardStyle { auroraGlass, boardingPass }
+enum CourseCardStyle { auroraGlass, boardingPass, list }
 
 class CourseCardLayout {
   const CourseCardLayout({

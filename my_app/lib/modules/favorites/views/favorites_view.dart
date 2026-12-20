@@ -9,7 +9,6 @@ import '../../../core/locale/plural.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/navigation/route_settle.dart';
-import '../../../core/services/favorites_service.dart';
 import '../../../modules/auth/widgets/register_form_widgets.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
@@ -105,7 +104,7 @@ class _FavoritesBody extends StatelessWidget {
         loading: controller.isLoading.value,
         skeleton: CustomScrollView(
           physics: const NeverScrollableScrollPhysics(),
-          slivers: [AppSliverGridSkeleton(padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8), aurora: true)],
+          slivers: [AppSliverCourseListSkeleton(padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8))],
         ),
         contentBuilder: (context) => _loaded(context, hPad, courses, error),
       );
@@ -170,10 +169,11 @@ class _FavoritesBody extends StatelessWidget {
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: controller.loadFavorites,
-      child: GridView.builder(
+      // نفس بطاقة «كل الدورات» البيضاء الأفقية، بطاقة في كل صف.
+      child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(hPad, 16, hPad, AppLayout.scrollBottomInset(context)),
-        gridDelegate: AppGridLayouts.auroraGridFor(context),
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemCount: courses.length,
         itemBuilder: (_, i) {
           final course = courses[i];
@@ -184,7 +184,7 @@ class _FavoritesBody extends StatelessWidget {
   }
 }
 
-/// بطاقة الدورة الموحّدة (Aurora)؛ قلبها هنا يزيل الدورة (مع تلاشٍ وتراجع).
+/// بطاقة الدورة الموحّدة (البيضاء الأفقية)؛ قلبها هنا يزيل الدورة (مع تلاشٍ وتراجع).
 class _FavoriteItem extends StatefulWidget {
   const _FavoriteItem({super.key, required this.course, required this.controller});
 
@@ -198,41 +198,72 @@ class _FavoriteItem extends StatefulWidget {
 class _FavoriteItemState extends State<_FavoriteItem> {
   bool _leaving = false;
 
-  static const _snackDuration = Duration(seconds: 4);
+  /// مدة «أُزيلت من المفضلة» مع «تراجع» من لحظة ظهوره؛ نغلقه نحن في موعده بالضبط (لا ننتظر مهلة Flutter).
+  @visibleForTesting
+  static const snackDuration = Duration(seconds: 3);
 
-  /// Flutter لا يُغلق إشعاراً فيه زر حين تعمل خدمة وصول تتنقّل بين العناصر (Switch Access، TalkBack):
-  /// كان يبقى معلّقاً حتى يُسحب باليد. نغلقه نحن بعد مهلة أطول تكفي للوصول إلى «تراجع».
-  static const _accessibleSnackDuration = Duration(seconds: 10);
+  /// مع خدمة وصول تتنقّل بين العناصر (Switch Access، TalkBack) لا يغلق Flutter إشعاراً فيه زر أبداً، ويحتاج
+  /// المستخدم وقتاً ليصل إلى «تراجع» بالتنقّل — فمدة أطول.
+  @visibleForTesting
+  static const accessibleSnackDuration = Duration(seconds: 6);
+
+  /// «تراجع» ضُغط قبل أن يبدأ طلب الإزالة (أثناء التلاشي): لا يُرسل شيء.
+  bool _undone = false;
 
   Future<void> _remove() async {
     if (_leaving) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final accessible = MediaQuery.accessibleNavigationOf(context);
+    final course = widget.course;
+    final controller = widget.controller;
+    var removalStarted = false;
+    _undone = false;
     HapticFeedback.selectionClick();
     setState(() => _leaving = true);
+
+    // الإشعار يظهر فوراً مع التلاشي (كان ينتظر رد الخادم ثانية أو أكثر).
+    var closed = true;
+    if (messenger != null && messenger.mounted) {
+      final duration = accessible ? accessibleSnackDuration : snackDuration;
+      messenger.hideCurrentSnackBar();
+      final shown = messenger.showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: duration,
+          content: Text('favorite_removed'.tr),
+          action: SnackBarAction(
+            label: 'undo'.tr,
+            onPressed: () {
+              if (removalStarted) {
+                unawaited(controller.addCourse(course));
+              } else if (mounted) {
+                _undone = true;
+                setState(() => _leaving = false);
+              }
+            },
+          ),
+        ),
+      );
+      closed = false;
+      shown.closed.whenComplete(() => closed = true);
+      // كل إشعار هنا يُغلق السابق قبل ظهوره، فإن بقي إشعارنا مفتوحاً فهو الظاهر الآن.
+      Timer(duration, () {
+        if (!closed && messenger.mounted) messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.timeout);
+      });
+    }
+
     // ندع التلاشي يظهر قبل حذف العنصر من القائمة.
     await Future<void>.delayed(const Duration(milliseconds: 240));
-    final course = widget.course;
-    await widget.controller.removeCourse(course);
-    if (messenger == null || !messenger.mounted) return;
-    messenger.hideCurrentSnackBar();
-    final shown = messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: _snackDuration,
-        content: Text('favorite_removed'.tr),
-        action: SnackBarAction(
-          label: 'undo'.tr,
-          onPressed: () => Get.find<FavoritesService>().toggleCourse(course.id),
-        ),
-      ),
-    );
-    var closed = false;
-    shown.closed.whenComplete(() => closed = true);
-    // احتياط لكل الأجهزة: كل إشعار هنا يُغلق السابق قبل ظهوره، فإن بقي إشعارنا مفتوحاً فهو الظاهر الآن.
-    Timer(accessible ? _accessibleSnackDuration : _snackDuration + const Duration(seconds: 2), () {
-      if (!closed && messenger.mounted) messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.timeout);
-    });
+    if (_undone) return;
+    removalStarted = true;
+    final removed = await controller.removeCourse(course);
+    if (!removed) {
+      // فشلت الإزالة (الخدمة أظهرت رسالة الخطأ) أو تراجع المستخدم: الإشعار يختفي والبطاقة ترجع كما كانت.
+      if (!closed && messenger != null && messenger.mounted) {
+        messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.hide);
+      }
+      if (mounted) setState(() => _leaving = false);
+    }
   }
 
   @override
@@ -245,10 +276,11 @@ class _FavoriteItemState extends State<_FavoriteItem> {
         scale: _leaving ? 0.92 : 1,
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeIn,
-        child: CourseAuroraCard(
+        child: CourseListCard(
           course: course,
           onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: course),
-          onFavoritePressed: _leaving ? null : _remove,
+          // دائماً [_remove] (يتجاهل الضغطة أثناء التلاشي): null كان يرجع إلى التبديل العادي أثناءه.
+          onFavoritePressed: _remove,
         ),
       ),
     );

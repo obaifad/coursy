@@ -1,35 +1,5 @@
 part of '../course_details_view.dart';
 
-class _HeroBadge extends StatelessWidget {
-  const _HeroBadge({required this.icon, required this.label, required this.color});
-  final IconData icon;
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 16),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: AppTextSize.xs),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _AttributeBadges extends StatelessWidget {
   const _AttributeBadges({required this.item});
   final CourseModel item;
@@ -37,17 +7,7 @@ class _AttributeBadges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final badges = <Widget>[
-      if (item.categoryName != null)
-        _DetailBadge(
-          icon: Icons.category_rounded,
-          label: item.categoryName!,
-          onTap: item.categoryId != null
-              ? () => Get.toNamed(
-                  AppRoutes.categoryCourses,
-                  arguments: {'id': item.categoryId, 'name': item.categoryName},
-                )
-              : null,
-        ),
+      // التصنيف يظهر فوق العنوان في الرأس — لا يتكرر هنا.
       if (item.language != null && item.language!.isNotEmpty)
         _DetailBadge(
           icon: Icons.language_rounded,
@@ -66,15 +26,14 @@ class _AttributeBadges extends StatelessWidget {
 }
 
 class _DetailBadge extends StatelessWidget {
-  const _DetailBadge({required this.icon, required this.label, this.onTap});
+  const _DetailBadge({required this.icon, required this.label});
 
   final IconData icon;
   final String label;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final child = Container(
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: AppColors.indicatorFill, borderRadius: BorderRadius.circular(AppRadius.sm)),
       child: Row(
@@ -89,9 +48,6 @@ class _DetailBadge extends StatelessWidget {
         ],
       ),
     );
-
-    if (onTap == null) return child;
-    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppRadius.sm), child: child);
   }
 }
 
@@ -176,7 +132,10 @@ class _StatTile extends StatelessWidget {
   /// («Intermedi / ate») — فتُصغَّر حتى تتسع كاملة بدل ذلك.
   Widget _label(BuildContext context, double width) {
     final style = DefaultTextStyle.of(context).style.merge(_style);
-    final painter = TextPainter(textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context));
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
     var widest = 0.0;
     for (final word in stat.label.split(RegExp(r'\s+'))) {
       painter
@@ -415,13 +374,25 @@ class _CourseHeroImage extends StatelessWidget {
       builder: (context, constraints) {
         final w = constraints.maxWidth.isFinite ? constraints.maxWidth : null;
         final h = constraints.maxHeight.isFinite ? constraints.maxHeight : null;
-        return AppNetworkImage(
-          url: url,
-          width: w,
-          height: h,
-          fit: BoxFit.cover,
-          ignorePointer: true,
-          errorWidget: _fallback(),
+        // الملصق كاملاً (contain) بلا قصّ حوافه، وخلفه نسخة مموّهة منه تملأ الفراغ الجانبي بألوانه.
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.decal),
+                child: AppNetworkImage(url: url, width: w, height: h, fit: BoxFit.cover, ignorePointer: true),
+              ),
+            ),
+            AppNetworkImage(
+              url: url,
+              width: w,
+              height: h,
+              fit: BoxFit.contain,
+              ignorePointer: true,
+              errorWidget: _fallback(),
+            ),
+          ],
         );
       },
     );
@@ -434,9 +405,8 @@ class _CourseHeroImage extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           const BrandBannerPattern(),
-          // في الثلث العلوي: العنوان واسم المعهد والتقييم تُكتب في النصف السفلي من الغلاف.
           Align(
-            alignment: const Alignment(0, -0.45),
+            alignment: Alignment.center,
             child: Icon(Icons.school_rounded, color: Colors.white.withValues(alpha: 0.35), size: 56),
           ),
         ],
@@ -451,4 +421,296 @@ bool _hasTimelineDates(CourseModel item) {
       item.endDate != null ||
       (item.durationHours ?? 0) > 0 ||
       (item.sessionsCount ?? 0) > 0;
+}
+
+/// زر الرجوع فوق الغلاف: دائرة بيضاء بظل خفيف، مثل زر المفضلة المقابل له.
+class _HeroBackButton extends StatelessWidget {
+  const _HeroBackButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final label = MaterialLocalizations.of(context).backButtonTooltip;
+    return Center(
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: label,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(context).maybePop(),
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.92),
+                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
+                  ),
+                  child: const SizedBox.square(
+                    dimension: 38,
+                    // arrow_back ينعكس مع اتجاه اللغة: → بالعربية.
+                    child: Icon(Icons.arrow_back_rounded, size: 20, color: AppColors.textPrimary),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// الورقة البيضاء تحت الغلاف: التصنيف (ومميّزة)، العنوان، المعهد بشعاره وتوثيقه، ثم التاريخ والوقت ونمط
+/// الدراسة في صف واحد بفواصل رأسية رفيعة. بلا تقييم هنا (له تبويب التقييمات).
+class _CourseHeaderSheet extends StatelessWidget {
+  const _CourseHeaderSheet({required this.item});
+
+  final CourseModel item;
+
+  static const Color _ink = Color(0xFF1A1A2E);
+  static const Color _muted = Color(0xFF6B6B80);
+  static const Color _lavender = Color(0xFFF1EEFF);
+  static const Color _violet = Color(0xFF6C63FF);
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = AppLayout.readableInset(context);
+    final category = item.categoryName?.trim() ?? '';
+    final pills = <Widget>[
+      // الضغط على التصنيف يفتح دوراته (كانت شارة التصنيف تحت التبويبات تفعل ذلك).
+      if (category.isNotEmpty)
+        _SheetPill(
+          icon: courseCategoryIcon(category, rounded: true),
+          label: category,
+          onTap: item.categoryId != null
+              ? () => Get.toNamed(AppRoutes.categoryCourses, arguments: {'id': item.categoryId, 'name': category})
+              : null,
+        ),
+      if (item.isFeatured)
+        _SheetPill(icon: Icons.star_rounded, label: 'featured_course'.tr, iconColor: AppColors.ratingStar),
+    ];
+    final meta = _metaItems(item);
+
+    return ColoredBox(
+      color: Colors.white,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(inset, 2, inset, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (pills.isNotEmpty) ...[Wrap(spacing: 6, runSpacing: 6, children: pills), const SizedBox(height: 10)],
+            BidiText(
+              item.title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.tajawal(fontSize: AppTextSize.xl, fontWeight: FontWeight.w800, height: 1.3, color: _ink),
+            ),
+            if (item.institute.trim().isNotEmpty) ...[const SizedBox(height: 2), _SheetInstituteRow(item: item)],
+            if (meta.isNotEmpty) ...[const SizedBox(height: 10), _SheetMetaRow(items: meta)],
+          ],
+        ),
+      ),
+    );
+  }
+
+  static List<(IconData, String)> _metaItems(CourseModel item) {
+    final start = item.startDayMonth;
+    final end = JsonHelpers.formatDayMonth(item.endDate);
+    final date = switch ((start, end)) {
+      (final String s, final String e) => '$s – $e',
+      (final String s, null) => s,
+      (null, final String e) => e,
+      _ => null,
+    };
+    final time = item.schedules.isEmpty ? null : _friendlyTime(item.schedules.first.startTime);
+    final mode = item.studyType;
+    return [
+      if (date != null) (Icons.calendar_today_rounded, date),
+      if (time != null) (Icons.schedule_rounded, time),
+      if (mode != null && mode.isNotEmpty) (item.isOnline ? Icons.wifi_rounded : Icons.location_on_outlined, mode),
+    ];
+  }
+
+  /// «14:00» ← «2:00 ظهراً» / «2:00 PM».
+  static String? _friendlyTime(String raw) {
+    final parts = raw.split(':');
+    final h = int.tryParse(parts.first);
+    if (h == null || h < 0 || h > 23) return raw.isEmpty ? null : raw;
+    final m = parts.length > 1 ? parts[1].padLeft(2, '0').substring(0, 2) : '00';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    final period = h < 12 ? 'time_morning'.tr : (h < 15 ? 'time_noon'.tr : 'time_evening'.tr);
+    return '$h12:$m $period';
+  }
+}
+
+class _SheetPill extends StatelessWidget {
+  const _SheetPill({required this.icon, required this.label, this.iconColor, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final Color? iconColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = _pill();
+    if (onTap == null) return pill;
+    // مساحة لمس 48 حول الكبسولة الصغيرة.
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppCorners.full,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(widthFactor: 1, child: pill),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill() {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: _CourseHeaderSheet._lavender, borderRadius: AppCorners.full),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: iconColor ?? _CourseHeaderSheet._violet),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.tajawal(
+                fontSize: AppTextSize.xs,
+                fontWeight: FontWeight.w700,
+                height: 1.3,
+                color: _CourseHeaderSheet._violet,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetInstituteRow extends StatelessWidget {
+  const _SheetInstituteRow({required this.item});
+
+  final CourseModel item;
+
+  static const double _logo = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = item.resolvedInstituteLogoUrl;
+    final onTap = item.instituteId != null
+        ? () => Get.toNamed(AppRoutes.instituteDetails, arguments: item.instituteId)
+        : null;
+    // 48 على الأقل: مساحة لمس كاملة لفتح صفحة المعهد.
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: _logo,
+            child: url == null
+                ? const DecoratedBox(
+                    decoration: BoxDecoration(color: _CourseHeaderSheet._lavender, shape: BoxShape.circle),
+                    child: Center(
+                      child: Icon(Icons.account_balance_rounded, size: 13, color: _CourseHeaderSheet._violet),
+                    ),
+                  )
+                : ClipOval(
+                    child: AppNetworkImage(
+                      url: url,
+                      width: _logo,
+                      height: _logo,
+                      fit: BoxFit.cover,
+                      ignorePointer: true,
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            // سطران: أسماء المعاهد الطويلة («Arc - Al Nahda Academy») تظهر كاملة بدل «...» مبكرة.
+            child: BidiText(
+              item.institute.trim(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.tajawal(
+                fontSize: AppTextSize.sm,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+                color: _CourseHeaderSheet._muted,
+              ),
+            ),
+          ),
+          if (item.instituteVerified) ...[
+            const SizedBox(width: 5),
+            Icon(
+              Icons.verified_rounded,
+              size: 16,
+              color: _CourseHeaderSheet._violet,
+              semanticLabel: 'verified_badge'.tr,
+            ),
+          ],
+          if (onTap != null) ...[
+            const Spacer(),
+            // chevron_left ينعكس: ‹ بالعربية (نحو داخل الصفحة)، › بالإنجليزية.
+            const Icon(Icons.chevron_right_rounded, size: 20, color: _CourseHeaderSheet._muted),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(AppRadius.xs), child: row);
+  }
+}
+
+class _SheetMetaRow extends StatelessWidget {
+  const _SheetMetaRow({required this.items});
+
+  final List<(IconData, String)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppFonts.tajawal(
+      fontSize: AppTextSize.xs,
+      fontWeight: FontWeight.w600,
+      height: 1.3,
+      color: _CourseHeaderSheet._muted,
+    );
+    final children = <Widget>[];
+    for (var i = 0; i < items.length; i++) {
+      if (i > 0) {
+        children.add(
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10),
+            child: SizedBox(height: 14, child: VerticalDivider(width: 1, thickness: 1, color: Color(0xFFE7E6F2))),
+          ),
+        );
+      }
+      final (icon, text) = items[i];
+      children.add(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: _CourseHeaderSheet._muted),
+            const SizedBox(width: 4),
+            Text(text, maxLines: 1, style: style),
+          ],
+        ),
+      );
+    }
+    // Wrap: على الشاشات الضيقة أو الخط الكبير ينزل العنصر الأخير لسطر ثانٍ بدل أن يُقصّ.
+    return Wrap(crossAxisAlignment: WrapCrossAlignment.center, runSpacing: 6, children: children);
+  }
 }

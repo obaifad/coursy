@@ -8,6 +8,10 @@ abstract final class EnrollmentWatchScheduler {
   /// يجب أن يطابق BGTaskSchedulerPermittedIdentifiers في ios/Runner/Info.plist و AppDelegate.swift.
   static const _periodicId = 'enrollment-periodic-watch';
 
+  /// احتياطي فقط: FCM يوصل تغيّر الحالة فوراً، وبعد كل حجز تُجدول فحوص قريبة ([scheduleAfterEnrollment]).
+  /// كان كل 15 دقيقة لكل جهاز حتى والتطبيق مغلق (~1.1 طلب/ث لكل 1000 مستخدم بلا توقف).
+  static const periodicFrequency = Duration(hours: 1);
+
   static Future<void> init() async {
     if (kIsWeb) return;
     await Workmanager().initialize(enrollmentBackgroundCallback);
@@ -19,9 +23,11 @@ abstract final class EnrollmentWatchScheduler {
     await Workmanager().registerPeriodicTask(
       _periodicId,
       enrollmentBackgroundTask,
-      frequency: const Duration(minutes: 15),
+      frequency: periodicFrequency,
       initialDelay: const Duration(minutes: 1),
       constraints: Constraints(networkType: NetworkType.connected),
+      // update: من ثبّت نسخة سابقة (كل 15 دقيقة) ينتقل للتواتر الجديد — keep كان يُبقي القديم.
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
     );
   }
 

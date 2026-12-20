@@ -4,6 +4,7 @@ import '../../models/app_models.dart';
 import '../../network/api_client.dart';
 import '../../network/api_endpoints.dart';
 import '../../network/api_exception.dart';
+import 'enrollment_repository.dart';
 
 /// دفع التسجيلات عبر شام كاش — التطبيق لا يتصل بشام كاش مباشرة، فقط بخادم Coursy.
 class PaymentRepository extends GetxService {
@@ -35,6 +36,9 @@ class PaymentRepository extends GetxService {
     return _client.handle(
       () => _client.post(ApiEndpoints.studentEnrollmentShamCash(enrollmentId), data: {'transaction_id': transactionId}),
       (body) => ShamCashSubmitResult.fromJson(_objectBody(body)),
-    );
+    ).whenComplete(() {
+      // الدفع يغيّر حالة الحجز: لا تُعاد قائمة الحجوزات المحفوظة قبله.
+      if (Get.isRegistered<EnrollmentRepository>()) Get.find<EnrollmentRepository>().invalidateShared();
+    });
   }
 }

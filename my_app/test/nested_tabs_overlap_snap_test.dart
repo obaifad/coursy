@@ -140,11 +140,12 @@ void main() {
 
     testWidgets('course details: a short overview still collapses the cover fully', (tester) async {
       final position = await openCourse(tester);
-      const collapse = 320 - kToolbarHeight;
+      // الغلاف صورة فقط بعرض الشاشة × 0.62 (360 → 223)، والورقة البيضاء تحته تتمرّر معه.
+      const collapse = 360 * 0.62 - kToolbarHeight;
       expect(position.maxScrollExtent, greaterThanOrEqualTo(collapse));
       await tester.dragFrom(const Offset(180, 500), const Offset(0, -180));
       await settle(tester);
-      expect(position.pixels, moreOrLessEquals(collapse, epsilon: 0.5), reason: 'past half: completes the fold');
+      expect(position.pixels, greaterThanOrEqualTo(collapse - 0.5), reason: 'past half: completes the fold');
       await close(tester);
     });
 
@@ -169,7 +170,9 @@ void main() {
       final position = courses.scrollController.position;
       final collapse = AppBrandSliverAppBar.collapseDistance(tester.element(find.byType(RootView)));
       expect(position.maxScrollExtent, greaterThanOrEqualTo(collapse));
-      await tester.dragFrom(const Offset(180, 500), Offset(0, -(collapse * 0.7)));
+      // + مسافة بدء السحب: Flutter لا يحرّك القائمة في أول kDragSlopDefault بكسل، فيبقى المقصود 70% من الطيّ.
+      await tester.dragFrom(const Offset(180, 500), Offset(0, -(collapse * 0.7 + kDragSlopDefault)));
+      expect(position.pixels, greaterThan(collapse / 2), reason: 'released past half the fold');
       await settle(tester);
       expect(position.pixels, moreOrLessEquals(collapse, epsilon: 0.5));
       await close(tester);

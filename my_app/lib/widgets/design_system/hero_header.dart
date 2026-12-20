@@ -26,21 +26,10 @@ class AppHeroHeader extends StatelessWidget {
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.lg)),
         child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AppGradients.heroBanner),
+          // نفس لون رأس «حسابي» (بلا نقش ولا تعتيم داكن).
+          decoration: const BoxDecoration(gradient: AppGradients.primary),
           child: Stack(
             children: [
-              const Positioned.fill(child: BrandBannerPattern()),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.black.withValues(alpha: 0.05), Colors.black.withValues(alpha: 0.38)],
-                    ),
-                  ),
-                ),
-              ),
               SafeArea(
                 bottom: false,
                 child: Padding(

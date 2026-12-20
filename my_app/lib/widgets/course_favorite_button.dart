@@ -1,5 +1,7 @@
-import '../core/navigation/route_motion_builder.dart';
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
+
+import '../core/navigation/route_motion_builder.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,8 +13,9 @@ import '../theme/app_colors.dart';
 
 /// زر المفضلة الموحّد للدورات: دائرة زجاجية صغيرة على زاوية الصورة، وقلب ينبض عند الإضافة.
 ///
-/// يعكس الحالة الجديدة فوراً ثم يتبع ردّ الخادم، ويتجاهل الضغطات حتى ينتهي الطلب. مساحة اللمس 44×44
-/// مهما صغرت الدائرة. بلا [FavoritesService] مسجّل (اختبارات البطاقة وحدها) لا يُرسم شيء.
+/// الحالة من [FavoritesService] مباشرة: تتغيّر فوراً في كل الشاشات مع الضغطة، والخدمة ترسل الطلب وتحفظ آخر
+/// رغبة إن ضُغط ثانية أثناءه (لا تُهمل الضغطات). مساحة اللمس 48×48 مهما صغرت الدائرة. بلا [FavoritesService]
+/// مسجّل (اختبارات البطاقة وحدها) لا يُرسم شيء.
 class CourseFavoriteButton extends StatefulWidget {
   const CourseFavoriteButton({
     super.key,
@@ -20,6 +23,7 @@ class CourseFavoriteButton extends StatefulWidget {
     this.diameter = 34,
     this.blurBackground = false,
     this.dark = false,
+    this.plain = false,
     this.onPressed,
   });
 
@@ -34,6 +38,9 @@ class CourseFavoriteButton extends StatefulWidget {
   /// دائرة زجاجية داكنة بحافة فاتحة وقلب أبيض (فوق الأغلفة الداكنة كبطاقة Aurora)؛ عند الإضافة تصبح
   /// بيضاء بقلب أحمر.
   final bool dark;
+
+  /// قلب بلا دائرة (فوق بطاقة بيضاء): حدّ رمادي داكن، ويمتلئ بالأحمر عند الإضافة.
+  final bool plain;
 
   /// بديل للتبديل الافتراضي (شاشة المفضلة: إزالة مع تلاشٍ وتراجع).
   final Future<void> Function()? onPressed;
@@ -62,9 +69,8 @@ class _CourseFavoriteButtonState extends State<CourseFavoriteButton> with Single
     ]).animate(_pulse);
   }
 
-  /// الحالة المعروضة أثناء الطلب (null = حالة الخادم).
-  bool? _optimistic;
-  bool _busy = false;
+  /// نافذة الدخول مفتوحة (للضيف): ضغطة ثانية لا تفتح نافذة أخرى.
+  bool _awaitingLogin = false;
 
   @override
   void dispose() {
@@ -73,32 +79,29 @@ class _CourseFavoriteButtonState extends State<CourseFavoriteButton> with Single
   }
 
   Future<void> _toggle(FavoritesService service) async {
-    if (_busy) return;
-    final current = service.isCourseFavorite(widget.courseId);
     final loggedIn = Get.isRegistered<TokenStorage>() && Get.find<TokenStorage>().isLoggedIn;
-    // الضيف يرى نافذة تسجيل الدخول أولاً — لا نقلب القلب قبلها.
-    setState(() {
-      _busy = true;
-      if (loggedIn) _optimistic = !current;
-    });
-    if (loggedIn) {
-      if (current) {
-        HapticFeedback.selectionClick();
-      } else {
-        HapticFeedback.lightImpact();
-        if (!MediaQuery.disableAnimationsOf(context)) _pulse.forward(from: 0);
+    Future<void> run() => widget.onPressed != null ? widget.onPressed!() : service.toggleCourse(widget.courseId);
+
+    if (!loggedIn) {
+      // الضيف يرى نافذة الدخول أولاً — لا نقلب القلب قبلها؛ إن سجّل دخوله تقلبه الخدمة.
+      if (_awaitingLogin) return;
+      setState(() => _awaitingLogin = true);
+      try {
+        await run();
+      } finally {
+        if (mounted) setState(() => _awaitingLogin = false);
       }
+      return;
     }
-    try {
-      await (widget.onPressed?.call() ?? service.toggleCourse(widget.courseId));
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _optimistic = null;
-        });
-      }
+
+    if (service.isCourseFavorite(widget.courseId)) {
+      HapticFeedback.selectionClick();
+    } else {
+      HapticFeedback.lightImpact();
+      if (!MediaQuery.disableAnimationsOf(context)) _pulse.forward(from: 0);
     }
+    // لا ننتظر الخادم: القلب تغيّر مع الضغطة، والفشل يرجعه برسالة من الخدمة.
+    unawaited(run().catchError((Object _) {}));
   }
 
   @override
@@ -106,7 +109,7 @@ class _CourseFavoriteButtonState extends State<CourseFavoriteButton> with Single
     if (!Get.isRegistered<FavoritesService>()) return const SizedBox.shrink();
     final service = Get.find<FavoritesService>();
     return Obx(() {
-      final isFavorite = _optimistic ?? service.isCourseFavorite(widget.courseId);
+      final isFavorite = service.isCourseFavorite(widget.courseId);
       final label = isFavorite ? 'favorite_remove'.tr : 'favorite_add'.tr;
       final iconSize = widget.diameter * 0.53;
       // عقدة مستقلة (container) لها نقرها: excludeSemantics يُسقط نقر GestureDetector، وبلا container يُدمج
@@ -128,22 +131,35 @@ class _CourseFavoriteButtonState extends State<CourseFavoriteButton> with Single
               child: Center(
                 child: ScaleTransition(
                   scale: _scale,
-                  child: _GlassCircle(
-                    diameter: widget.diameter,
-                    blur: widget.blurBackground,
-                    dark: widget.dark,
-                    active: isFavorite,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-                      child: Icon(
-                        isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                        key: ValueKey(isFavorite),
-                        size: iconSize,
-                        color: isFavorite ? AppColors.danger : (widget.dark ? Colors.white : AppColors.textPrimary),
-                      ),
-                    ),
-                  ),
+                  child: widget.plain
+                      ? SizedBox.square(
+                          dimension: widget.diameter,
+                          child: Center(
+                            child: Icon(
+                              isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              size: widget.diameter * 0.78,
+                              color: isFavorite ? AppColors.danger : AppColors.textSecondary,
+                            ),
+                          ),
+                        )
+                      : _GlassCircle(
+                          diameter: widget.diameter,
+                          blur: widget.blurBackground,
+                          dark: widget.dark,
+                          active: isFavorite,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                            child: Icon(
+                              isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              key: ValueKey(isFavorite),
+                              size: iconSize,
+                              color: isFavorite
+                                  ? AppColors.danger
+                                  : (widget.dark ? Colors.white : AppColors.textPrimary),
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),

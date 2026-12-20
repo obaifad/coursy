@@ -22,7 +22,8 @@ void enrollmentBackgroundCallback() {
       await BackgroundEnrollmentChecker.run();
       return true;
     } catch (_) {
-      return false;
+      // true حتى عند انقطاع الشبكة: false يجعل WorkManager يعيد المحاولة فوق الجدولة الدورية نفسها.
+      return true;
     }
   });
 }

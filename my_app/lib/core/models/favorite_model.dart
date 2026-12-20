@@ -1,13 +1,18 @@
+import 'app_models.dart';
 import 'json_helpers.dart';
 
 enum FavoriteTargetType { course, institute, instructor }
 
 class FavoriteModel {
-  FavoriteModel({required this.id, required this.type, required this.targetId});
+  FavoriteModel({required this.id, required this.type, required this.targetId, this.course});
 
+  /// 0 = إضافة لم يؤكدها الخادم بعد (تحديث متفائل).
   final int id;
   final FavoriteTargetType type;
   final int targetId;
+
+  /// الدورة كما يرسلها الخادم داخل المفضلة (`GET /student/favorites` ورد الإضافة) — تكفي لعرض البطاقة بلا طلب.
+  final CourseModel? course;
 
   factory FavoriteModel.fromJson(Map<String, dynamic> json) {
     var courseId = JsonHelpers.parseIntOrNull(json['course_id']);
@@ -54,6 +59,15 @@ class FavoriteModel {
       targetId = JsonHelpers.parseInt(json['favoritable_id'] ?? json['id']);
     }
 
-    return FavoriteModel(id: JsonHelpers.parseInt(json['id']), type: type, targetId: targetId);
+    CourseModel? course;
+    if (type == FavoriteTargetType.course && json['course'] is Map) {
+      try {
+        final parsed = CourseModel.fromJson(Map<String, dynamic>.from(json['course'] as Map));
+        if (parsed.id == targetId) course = parsed;
+      } catch (_) {
+        // دورة مضمّنة بشكل غير متوقع: تُجلب بطلبها عند الحاجة.
+      }
+    }
+    return FavoriteModel(id: JsonHelpers.parseInt(json['id']), type: type, targetId: targetId, course: course);
   }
 }

@@ -35,3 +35,4 @@ part 'app_widgets/course_poster_card.dart';
 part 'app_widgets/course_boarding_card.dart';
 part 'app_widgets/course_aurora_card.dart';
 part 'app_widgets/course_row_card.dart';
+part 'app_widgets/course_list_card.dart';

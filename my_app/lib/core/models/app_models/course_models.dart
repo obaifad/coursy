@@ -61,6 +61,8 @@ class CourseModel {
     this.institutePhone,
     this.instituteWhatsapp,
     this.instituteWebsite,
+    this.instituteLogoUrl,
+    this.instituteVerified = false,
     this.schedules = const [],
     this.instructor,
     this.categoryName,
@@ -126,6 +128,11 @@ class CourseModel {
   final String? institutePhone;
   final String? instituteWhatsapp;
   final String? instituteWebsite;
+
+  /// شعار المعهد (مسار من الخادم) وحالة توثيقه — لصف المعهد في بطاقة قائمة الدورات.
+  final String? instituteLogoUrl;
+  final bool instituteVerified;
+  String? get resolvedInstituteLogoUrl => ApiConfig.resolveMediaUrl(instituteLogoUrl);
   final List<ScheduleModel> schedules;
   final InstructorModel? instructor;
   final String? categoryName;
@@ -317,6 +324,8 @@ class CourseModel {
       institutePhone: institutePhone ?? this.institutePhone,
       instituteWhatsapp: instituteWhatsapp ?? this.instituteWhatsapp,
       instituteWebsite: instituteWebsite ?? this.instituteWebsite,
+      instituteLogoUrl: instituteLogoUrl,
+      instituteVerified: instituteVerified,
       schedules: schedules ?? this.schedules,
       instructor: instructor ?? this.instructor,
       categoryName: categoryName ?? this.categoryName,
@@ -344,6 +353,8 @@ class CourseModel {
     String? institutePhone;
     String? instituteWhatsapp;
     String? instituteWebsite;
+    String? instituteLogoUrl;
+    var instituteVerified = false;
 
     if (instituteObj is Map<String, dynamic>) {
       final instituteNames = JsonHelpers.bilingualText(instituteObj);
@@ -355,6 +366,8 @@ class CourseModel {
       institutePhone = instituteObj['phone']?.toString();
       instituteWhatsapp = instituteObj['whatsapp']?.toString();
       instituteWebsite = instituteObj['website']?.toString();
+      instituteLogoUrl = MediaPathResolver.coerce(instituteObj['logo']);
+      instituteVerified = JsonHelpers.parseBool(instituteObj['is_verified']);
       final cityObj = instituteObj['city'];
       if (cityObj is Map<String, dynamic>) {
         final cityNames = JsonHelpers.bilingualText(cityObj);
@@ -448,6 +461,8 @@ class CourseModel {
       institutePhone: institutePhone,
       instituteWhatsapp: instituteWhatsapp,
       instituteWebsite: instituteWebsite,
+      instituteLogoUrl: instituteLogoUrl,
+      instituteVerified: instituteVerified,
       schedules: schedulesList,
       instructor: instructor,
       categoryName: categoryName,

@@ -186,8 +186,8 @@ class ApiClient extends GetxService {
     return dio.get<dynamic>(path, queryParameters: query, cancelToken: cancelToken);
   }
 
-  Future<Response<dynamic>> post(String path, {dynamic data, Map<String, dynamic>? query}) {
-    return dio.post<dynamic>(path, data: data, queryParameters: query);
+  Future<Response<dynamic>> post(String path, {dynamic data, Map<String, dynamic>? query, Options? options}) {
+    return dio.post<dynamic>(path, data: data, queryParameters: query, options: options);
   }
 
   Future<Response<dynamic>> put(String path, {dynamic data}) {
@@ -198,8 +198,8 @@ class ApiClient extends GetxService {
     return dio.patch<dynamic>(path, data: data);
   }
 
-  Future<Response<dynamic>> delete(String path, {dynamic data, Map<String, dynamic>? query}) {
-    return dio.delete<dynamic>(path, data: data, queryParameters: query);
+  Future<Response<dynamic>> delete(String path, {dynamic data, Map<String, dynamic>? query, Options? options}) {
+    return dio.delete<dynamic>(path, data: data, queryParameters: query, options: options);
   }
 
   Future<Response<dynamic>> postMultipart(String path, FormData data) {

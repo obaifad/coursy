@@ -61,7 +61,7 @@ Finder get _heart => find.byType(CourseFavoriteButton);
 void main() {
   tearDown(Get.reset);
 
-  testWidgets('flips at once, sends one request for a double tap, then follows the server', (tester) async {
+  testWidgets('flips at once; a second tap during the request is kept and sent after it', (tester) async {
     final (service, repo) = await _setup(loggedIn: true);
     repo.gate = Completer<void>();
     await tester.pumpWidget(_app(const CourseFavoriteButton(courseId: 7)));
@@ -69,23 +69,27 @@ void main() {
     expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
 
     await tester.tap(_heart);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    // ممتلئ فوراً قبل ردّ الخادم.
+    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+    expect(tester.getSemantics(_heart).label, 'favorite_remove');
+
+    // ضغطة ثانية أثناء الطلب كانت تُهمل؛ الآن تُفرغ القلب وتُرسل بعد انتهاء الطلب الأول (لا طلبان معاً).
     await tester.tap(_heart);
     await tester.pump(const Duration(milliseconds: 250));
-
-    // ممتلئ فوراً قبل ردّ الخادم، وطلب واحد فقط.
-    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
     expect(repo.adds, 1);
+    expect(repo.removes, 0);
 
     repo.gate!.complete();
     await tester.pumpAndSettle(const Duration(seconds: 4));
-    expect(service.isCourseFavorite(7), isTrue);
-    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-    expect(tester.getSemantics(_heart).label, 'favorite_remove');
+    expect(repo.removes, 1);
+    expect(service.isCourseFavorite(7), isFalse);
+    expect(tester.getSemantics(_heart).label, 'favorite_add');
   });
 
-  testWidgets('the same course in two cards toggles once', (tester) async {
-    final (_, repo) = await _setup(loggedIn: true);
+  testWidgets('the same course in two cards shares one state and one request at a time', (tester) async {
+    final (service, repo) = await _setup(loggedIn: true);
     repo.gate = Completer<void>();
     await tester.pumpWidget(
       _app(
@@ -97,12 +101,15 @@ void main() {
     );
 
     await tester.tap(_heart.first);
-    await tester.tap(_heart.last);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    // البطاقة الثانية تُظهر الإضافة فوراً.
+    expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(2));
     expect(repo.adds, 1);
 
     repo.gate!.complete();
     await tester.pumpAndSettle(const Duration(seconds: 4));
+    expect(service.isCourseFavorite(7), isTrue);
+    expect(repo.adds, 1);
   });
 
   testWidgets('a guest gets the login prompt and the heart does not flip', (tester) async {

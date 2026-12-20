@@ -18,8 +18,9 @@ import '../../../core/locale/plural.dart';
 class CoursesView extends GetView<CoursesController> {
   const CoursesView({super.key, this.cardStyle = defaultCardStyle});
 
-  /// تصميم بطاقات الدورات. للرجوع إلى بطاقات التذكرة الأفقية: [CourseCardStyle.boardingPass].
-  static const CourseCardStyle defaultCardStyle = CourseCardStyle.auroraGlass;
+  /// تصميم بطاقات الدورات: قائمة بطاقات أفقية بيضاء. البديلان: [CourseCardStyle.auroraGlass] (شبكة)
+  /// و[CourseCardStyle.boardingPass] (تذكرة).
+  static const CourseCardStyle defaultCardStyle = CourseCardStyle.list;
 
   final CourseCardStyle cardStyle;
 
@@ -134,9 +135,11 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
     return AppSkeletonSwitch(
       sliver: true,
       loading: c.isLoading.value && c.courses.isEmpty,
-      skeleton: aurora
-          ? AppSliverGridSkeleton(padding: gridPadding, aurora: true)
-          : AppSliverBoardingSkeleton(padding: gridPadding),
+      skeleton: switch (widget.cardStyle) {
+        CourseCardStyle.auroraGlass => AppSliverGridSkeleton(padding: gridPadding, aurora: true),
+        CourseCardStyle.list => AppSliverCourseListSkeleton(padding: gridPadding),
+        CourseCardStyle.boardingPass => AppSliverBoardingSkeleton(padding: gridPadding),
+      },
       contentBuilder: (context) => _loaded(context, gridPadding, aurora, courses, error),
     );
   }
@@ -165,6 +168,19 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
           itemBuilder: (_, i) {
             final course = courses[i];
             return CourseAuroraCard(course: course, onTap: () => open(course));
+          },
+        ),
+      );
+    }
+    if (widget.cardStyle == CourseCardStyle.list) {
+      return SliverPadding(
+        padding: gridPadding,
+        sliver: SliverList.separated(
+          itemCount: courses.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (_, i) {
+            final course = courses[i];
+            return CourseListCard(course: course, onTap: () => open(course));
           },
         ),
       );

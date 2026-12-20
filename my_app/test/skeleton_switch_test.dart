@@ -122,17 +122,17 @@ void main() {
     testWidgets('cards show after loading', (tester) async {
       final c = await open(tester);
       expect(c.courses, isNotEmpty);
-      expect(find.byType(CourseAuroraCard), findsWidgets);
+      expect(find.byType(CourseListCard), findsWidgets);
     });
 
     testWidgets('load-more state changes do not rebuild the grid', (tester) async {
       final c = await open(tester);
-      final before = tester.widget(find.byType(CourseAuroraCard).first);
+      final before = tester.widget(find.byType(CourseListCard).first);
       c.isLoadingMore.value = true;
       c.loadMoreFailed.value = true;
       c.hasMore.value = true;
       await tester.pump();
-      expect(identical(tester.widget(find.byType(CourseAuroraCard).first), before), isTrue);
+      expect(identical(tester.widget(find.byType(CourseListCard).first), before), isTrue);
     });
   });
 }

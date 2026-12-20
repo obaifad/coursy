@@ -207,13 +207,22 @@ void main() {
     repo.gates[first.id] = Completer<void>();
     await tester.tap(find.text(first.name).first);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(AppSliverGridSkeleton), findsOneWidget, reason: 'skeleton while the new category loads');
-    expect(find.byType(CourseAuroraCard), findsNothing, reason: 'no cards of the previous category');
+    expect(find.byType(AppSliverCourseListSkeleton), findsOneWidget, reason: 'skeleton while the new category loads');
+    // الهيكل نفسه بطاقات CourseListCard مموّهة: لا بطاقة حقيقية خارجه.
+    final skeletonCards = find.descendant(
+      of: find.byType(AppSliverCourseListSkeleton),
+      matching: find.byType(CourseListCard),
+    );
+    expect(
+      find.byType(CourseListCard).evaluate().length,
+      skeletonCards.evaluate().length,
+      reason: 'no cards of the previous category',
+    );
 
     repo.gates[first.id]!.complete();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(AppSliverGridSkeleton), findsNothing);
+    expect(find.byType(AppSliverCourseListSkeleton), findsNothing);
   });
 }
 

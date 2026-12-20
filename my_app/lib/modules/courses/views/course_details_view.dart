@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -101,7 +103,8 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final threshold = 320 * CourseCardMetrics.textScaleOf(context) - kToolbarHeight - 24;
+    // العنوان في الورقة البيضاء تحت الصورة: يظهر في الشريط بعد أن يُطوى الغلاف ويمرّ العنوان تحته.
+    final threshold = _CourseHero.expandedHeight(context) - kToolbarHeight + _CourseHero.titleBottom;
     final show = _scrollController.offset > threshold;
     if (show != _showTitleInBar) setState(() => _showTitleInBar = show);
   }
@@ -172,6 +175,7 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
                 physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
                 slivers: [
                   _buildCourseHeroSliver(context: context, item: item, showTitleInBar: _showTitleInBar),
+                  SliverToBoxAdapter(child: _CourseHeaderSheet(item: item)),
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: _CourseTabBarHeaderDelegate(tabController: _tabController),
@@ -234,12 +238,18 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
 }
 
 abstract final class _CourseHero {
-  // ارتفاع الغلاف يكبر مع تكبير الخط (إعدادات الجهاز، حتى 1.3×) — وإلا يفيض عنوان
-  // من ثلاثة أسطر + اسم المعهد + صف التقييم عن الارتفاع الثابت.
-  static double expandedHeight(BuildContext context) => 320 * CourseCardMetrics.textScaleOf(context);
+  /// الغلاف صورة فقط (العنوان والمعهد في الورقة البيضاء تحته)، فلا يكبر مع حجم الخط.
+  static double expandedHeight(BuildContext context) =>
+      (MediaQuery.sizeOf(context).width * 0.72).clamp(240.0, 340.0).toDouble();
 
   /// مسافة طيّ الغلاف حتى شريط الأدوات المثبّت.
   static double collapseExtent(BuildContext context) => expandedHeight(context) - kToolbarHeight;
+
+  /// حافة الورقة البيضاء المدوّرة التي تبدأ فوق أسفل الصورة.
+  static const double sheetLip = 14;
+
+  /// تقريباً أسفل العنوان داخل الورقة (لإظهار العنوان في الشريط بعد مروره).
+  static const double titleBottom = 64;
 }
 
 /// يجب إرجاع [SliverAppBar] مباشرة داخل [headerSliverBuilder] وليس داخل Widget عادي.
@@ -257,11 +267,14 @@ SliverAppBar _buildCourseHeroSliver({
     forceElevated: showTitleInBar,
     // شريط التبويبات المثبّت تحته يرسم الظل — لا ظلّين متتاليين.
     scrolledUnderElevation: 0,
-    // سهم الرجوع وأيقونات شريط الحالة بيضاء فوق صورة الغلاف، وداكنة بعد طيّها.
     iconTheme: HeroAppBarStyle.icons(showTitleInBar),
     actionsIconTheme: HeroAppBarStyle.icons(showTitleInBar),
     titleTextStyle: HeroAppBarStyle.title(showTitleInBar),
-    systemOverlayStyle: HeroAppBarStyle.overlay(showTitleInBar),
+    // أيقونات شريط الحالة داكنة: الغلاف بلا تعتيم الآن، وكثير من الأغلفة فاتحة.
+    systemOverlayStyle: HeroAppBarStyle.overlay(true),
+    // زر الرجوع دائرة بيضاء مثل زر المفضلة؛ السهم يتبع اتجاه اللغة (→ بالعربية).
+    automaticallyImplyLeading: false,
+    leading: Navigator.of(context).canPop() ? const _HeroBackButton() : null,
     title: AnimatedOpacity(
       opacity: showTitleInBar ? 1 : 0,
       duration: AppMotion.fast,
@@ -277,68 +290,27 @@ SliverAppBar _buildCourseHeroSliver({
       background: Stack(
         fit: StackFit.expand,
         children: [
-          _CourseHeroImage(imagePath: item.imageUrl),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.black.withValues(alpha: 0.15), Colors.black.withValues(alpha: 0.72)],
-              ),
-            ),
+          // شريط الحالة على خلفية بيضاء ثابتة: الساعة والبطارية لا تقعان فوق نص الملصق أبداً.
+          const ColoredBox(color: Colors.white),
+          // الصورة تبدأ تحت شريط الحالة وتنتهي فوق حافة الورقة البيضاء، فلا يُقصّ أسفل الملصق.
+          Positioned(
+            top: MediaQuery.paddingOf(context).top,
+            left: 0,
+            right: 0,
+            bottom: _CourseHero.sheetLip,
+            child: _CourseHeroImage(imagePath: item.imageUrl),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 72, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (item.isFeatured)
-                  _HeroBadge(icon: Icons.star_rounded, label: 'featured_course'.tr, color: AppColors.ratingStar),
-                const Spacer(),
-                // ارتفاع الغلاف ثابت (320): العنوان محدود بثلاثة أسطر وأصغر على الهواتف،
-                // وإلا دفع العنوان الطويل اسم المعهد والتقييم خارج الغلاف.
-                Builder(
-                  builder: (context) => Text(
-                    item.title,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: MediaQuery.sizeOf(context).width < 480 ? AppTextSize.xxl : AppTextSize.display,
-                      fontWeight: FontWeight.w800,
-                      height: 1.2,
-                      shadows: const [Shadow(color: Colors.black45, blurRadius: 8)],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  item.institute,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: AppTextSize.md),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    if (item.hasRating) ...[
-                      const Icon(Icons.star_rounded, color: AppColors.ratingStar, size: 20),
-                      const SizedBox(width: 4),
-                      Text(
-                        item.rating.toStringAsFixed(1),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                      ),
-                    ] else ...[
-                      const Icon(Icons.star_outline_rounded, color: Colors.white70, size: 18),
-                      const SizedBox(width: 4),
-                      Text(
-                        'no_ratings_yet'.tr,
-                        style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
+          // بداية الورقة البيضاء: حافة مدوّرة تعلو أسفل الصورة قليلاً.
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: -1,
+            height: _CourseHero.sheetLip + 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+              ),
             ),
           ),
         ],
