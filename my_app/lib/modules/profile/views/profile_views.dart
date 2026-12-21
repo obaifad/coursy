@@ -202,13 +202,25 @@ class ProfileView extends StatelessWidget {
                 );
               }
               // يظهر فقط إن أكّد الخادم أن الرقم غير مُتحقَّق منه (null = غير معروف → لا نزعج المستخدم).
-              final needsPhoneVerification = AppFlags.phoneVerificationEnabled && storage.phoneVerified.value == false;
-              // نفس المبدأ: يظهر فقط حين يؤكد الخادم أن البريد غير مؤكد.
-              final needsEmailVerification = AppFlags.emailVerificationEnabled && storage.emailVerified.value == false;
+              // والخادم يفعّل الـ SMS أو يوقفه (`phone_verification_available`).
+              final needsPhoneVerification =
+                  storage.phoneVerificationAvailable.value && storage.phoneVerified.value == false;
+              // البريد اختياري: بلا بريد «أضف بريداً»، غير مؤكد «أكّد بريدك»، مؤكد «تغيير البريد».
+              final hasEmail = storage.hasEmail.value;
+              final canAddEmail = AppFlags.emailVerificationEnabled && hasEmail == false;
+              final needsEmailVerification =
+                  AppFlags.emailVerificationEnabled && hasEmail != false && storage.emailVerified.value == false;
               // البريد غير المؤكد يُعدَّل من شاشة التأكيد نفسها؛ المؤكد من هنا.
-              final canChangeEmail = AppFlags.emailVerificationEnabled && storage.emailVerified.value == true;
+              final canChangeEmail =
+                  AppFlags.emailVerificationEnabled && hasEmail != false && storage.emailVerified.value == true;
               return Column(
                 children: [
+                  if (canAddEmail)
+                    ProfileMenuTile(
+                      title: 'add_email'.tr,
+                      icon: Icons.alternate_email_rounded,
+                      onTap: () => _changeEmail(context, adding: true),
+                    ),
                   if (needsEmailVerification)
                     ProfileMenuTile(
                       title: 'verify_email_title'.tr,
@@ -261,14 +273,16 @@ class ProfileView extends StatelessWidget {
   }
 }
 
-/// تغيير بريد مؤكد: كلمة المرور الحالية، ثم يصبح البريد الجديد غير مؤكد وتُفتح شاشة الرمز له.
-Future<void> _changeEmail(BuildContext context) async {
+/// تغيير بريد مؤكد، أو إضافة بريد لحساب بلا بريد ([adding]): كلمة المرور الحالية، ثم يصبح البريد
+/// الجديد غير مؤكد وتُفتح شاشة الرمز له.
+Future<void> _changeEmail(BuildContext context, {bool adding = false}) async {
   ProfileController.ensureRegistered();
-  final current = Get.find<ProfileController>().currentEmail;
+  final current = adding ? '' : Get.find<ProfileController>().currentEmail;
   var changedTo = '';
   final saved = await showChangeEmailSheet(
     context,
     initialEmail: current,
+    title: adding ? 'add_email'.tr : null,
     onSubmit: (email, password) async {
       final next = email.trim();
       final invalid = ProfileRepository.emailChangeFieldErrors(next, password);
@@ -721,7 +735,7 @@ class _AccountDetails extends GetView<ProfileController> {
               value: phone.text.trim().isEmpty ? '—' : phone.text.trim(),
               ltrValue: true,
               verified: phoneVerified,
-              onVerify: AppFlags.phoneVerificationEnabled && phoneVerified == false
+              onVerify: storage.phoneVerificationAvailable.value && phoneVerified == false
                   ? () => Get.toNamed(AppRoutes.phoneVerification, arguments: storage.userPhone.value)
                   : null,
             ),

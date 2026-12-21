@@ -116,6 +116,26 @@ class _SendStep extends StatelessWidget {
             onPressed: controller.isSending.value ? null : controller.sendCode,
           ),
         ),
+        Obx(() {
+          final error = controller.errorMessage.value;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.dangerText, height: 1.4),
+                ),
+              ],
+              if (controller.offerEditNumber.value)
+                TextButton(onPressed: controller.editNumber, child: Text('change_number'.tr)),
+            ],
+          );
+        }),
+        const SizedBox(height: 4),
+        TextButton(onPressed: Get.back, child: Text('skip_for_now'.tr)),
       ],
     );
   }
@@ -144,7 +164,8 @@ class _VerifyStep extends StatelessWidget {
           controller: controller.otpController,
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
-          maxLength: 6,
+          maxLength: PhoneVerificationController.codeLength,
+          autofillHints: const [AutofillHints.oneTimeCode],
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           style: const TextStyle(fontSize: AppTextSize.display, fontWeight: FontWeight.w800, letterSpacing: 8),
           decoration: const InputDecoration(counterText: '', hintText: '••••••', border: OutlineInputBorder()),

@@ -32,8 +32,15 @@ class TokenStorage extends GetxService {
   /// حالة التحقق من الهاتف: true/false من الخادم، أو null إن لم يُعرف بعد (الخادم لم يرسل الحقل).
   final RxnBool phoneVerified = RxnBool();
 
-  /// حالة تأكيد البريد بنفس المنطق: null = الخادم لم يرسل `email_verified_at` بعد.
+  /// حالة تأكيد البريد بنفس المنطق: null = الخادم لم يرسل `email_verified_at` بعد، أو الحساب بلا بريد.
   final RxnBool emailVerified = RxnBool();
+
+  /// هل للحساب بريد؟ (البريد اختياري). null = غير معروف بعد، فلا يُعرض أي خيار للبريد.
+  final RxnBool hasEmail = RxnBool();
+
+  /// الخادم يفعّل التحقق من الهاتف بالـ SMS أو يوقفه في أي وقت (`phone_verification_available`
+  /// في `/student/me`). يُقرأ مع كل طلب؛ غيابه = false.
+  final RxBool phoneVerificationAvailable = false.obs;
 
   int? get studentId => _studentId.value;
   String? get token => _token.value;
@@ -208,8 +215,18 @@ class TokenStorage extends GetxService {
     await _secure.write(SessionKeys.emailVerified, verified ? 'true' : 'false');
   }
 
+  /// حساب بلا بريد: لا حالة تأكيد له.
+  Future<void> saveNoEmail() async {
+    hasEmail.value = false;
+    if (emailVerified.value == null) return;
+    emailVerified.value = null;
+    await _secure.delete(SessionKeys.emailVerified);
+  }
+
   Future<void> clearSession() async {
     _token.value = null;
+    hasEmail.value = null;
+    phoneVerificationAvailable.value = false;
     userName.value = null;
     userPhone.value = null;
     userAvatarUrl.value = null;

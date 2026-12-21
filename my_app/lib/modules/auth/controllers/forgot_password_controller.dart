@@ -9,7 +9,7 @@ import '../../../routes/app_routes.dart';
 import 'auth_controller.dart';
 import '../../../core/utils/app_toast.dart';
 
-/// استعادة كلمة المرور: رمز من 6 أرقام يصل بالبريد، ثم كلمة مرور جديدة.
+/// استعادة كلمة المرور برقم الهاتف أو البريد: رمز من 6 أرقام يصل إلى بريد الحساب، ثم كلمة مرور جديدة.
 class ForgotPasswordController extends GetxController {
   final AuthRepository _authRepository = Get.find();
 
@@ -17,12 +17,13 @@ class ForgotPasswordController extends GetxController {
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
   static final _codePattern = RegExp(r'^\d{6}$');
 
-  final emailController = TextEditingController();
+  /// رقم الهاتف أو البريد.
+  final loginController = TextEditingController();
   final codeController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmController = TextEditingController();
 
-  /// 0 = إدخال البريد، 1 = الرمز وكلمة المرور الجديدة.
+  /// 0 = إدخال الرقم أو البريد، 1 = الرمز وكلمة المرور الجديدة.
   final step = 0.obs;
   final isSending = false.obs;
   final isResetting = false.obs;
@@ -30,12 +31,18 @@ class ForgotPasswordController extends GetxController {
   final resendIn = 0.obs;
   final errors = <String, String>{}.obs;
 
+  /// البريد الذي أُرسل إليه الرمز مخفياً (من الخادم)، أو null.
+  final destination = RxnString();
+
+  /// الحساب بلا بريد: لا يمكن إرسال رمز، فنعرض «تواصل معنا».
+  final noResetChannel = false.obs;
+
   Timer? _timer;
 
   @override
   void onClose() {
     _timer?.cancel();
-    emailController.dispose();
+    loginController.dispose();
     codeController.dispose();
     passwordController.dispose();
     confirmController.dispose();
@@ -46,20 +53,27 @@ class ForgotPasswordController extends GetxController {
 
   Future<void> sendCode() async {
     if (isSending.value || resendIn.value > 0) return;
-    final email = emailController.text.trim();
-    if (!_emailPattern.hasMatch(email)) {
-      errors['email'] = 'enter_valid_email'.tr;
+    final login = loginController.text.trim();
+    if (!isValidLogin(login)) {
+      errors['login'] = 'enter_valid_login'.tr;
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
     errors.clear();
+    noResetChannel.value = false;
     isSending.value = true;
     try {
-      final message = await _authRepository.requestPasswordReset(email);
+      final sent = await _authRepository.requestPasswordReset(login);
+      destination.value = sent.destination;
       step.value = 1;
       _startCountdown();
-      AppToast.show('reset_code_sent_title'.tr, message ?? 'reset_code_sent_msg'.tr, kind: ToastKind.success);
+      AppToast.show('reset_code_sent_title'.tr, sent.message ?? 'reset_code_sent_msg'.tr, kind: ToastKind.success);
     } on ApiException catch (e) {
+      if (e.code == 'no_reset_channel') {
+        noResetChannel.value = true;
+        errors['login'] = e.message;
+        return;
+      }
       _showError(e);
     } catch (_) {
       AppToast.show('error'.tr, 'error_unexpected'.tr);
@@ -67,6 +81,10 @@ class ForgotPasswordController extends GetxController {
       isSending.value = false;
     }
   }
+
+  /// بريد صحيح، أو رقم هاتف بأي صيغة يقبلها الدخول (09… · +963… · 00963…).
+  static bool isValidLogin(String value) =>
+      value.contains('@') ? _emailPattern.hasMatch(value) : AuthController.looksLikePhone(value);
 
   Future<void> resetPassword() async {
     if (isResetting.value) return;
@@ -85,7 +103,7 @@ class ForgotPasswordController extends GetxController {
     isResetting.value = true;
     try {
       await _authRepository.resetPassword(
-        email: emailController.text.trim(),
+        login: loginController.text.trim(),
         code: code,
         password: password,
         passwordConfirmation: confirmController.text,
@@ -108,10 +126,11 @@ class ForgotPasswordController extends GetxController {
     return null;
   }
 
-  /// يعود لتعديل البريد (إن كُتب خطأً).
-  void editEmail() {
+  /// يعود لتعديل الرقم أو البريد (إن كُتب خطأً).
+  void editLogin() {
     step.value = 0;
     errors.clear();
+    noResetChannel.value = false;
   }
 
   void _showError(ApiException e) {
@@ -121,7 +140,8 @@ class ForgotPasswordController extends GetxController {
     }
     final fields = e.fieldErrors;
     if (fields != null && fields.isNotEmpty) {
-      errors.addAll(fields);
+      // خطأ `email` من الخادم يخص حقل الرقم/البريد نفسه.
+      errors.addAll({for (final f in fields.entries) f.key == 'email' ? 'login' : f.key: f.value});
       return;
     }
     AppToast.show('error'.tr, e.message);

@@ -302,7 +302,7 @@ void main() {
           beforeEach: () async {
             await registerFakes(loggedIn: false, locale: Get.locale?.languageCode ?? locale);
             final c = Get.put(ForgotPasswordController());
-            c.emailController.text = 'student.with.a.long.address@coursy.sy';
+            c.loginController.text = 'student.with.a.long.address@coursy.sy';
             if (codeStep) {
               c.step.value = 1;
               c.resendIn.value = 45;

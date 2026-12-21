@@ -7,6 +7,7 @@ import '../../../core/config/api_config.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/locale/locale_rebuild.dart';
 import '../../../core/responsive/responsive.dart';
+import '../../../core/utils/external_launcher.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
@@ -375,15 +376,18 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
                 const Icon(Icons.lock_reset_rounded, size: 56, color: AppColors.primary),
                 const SizedBox(height: 12),
                 Text(
-                  (codeStep ? 'reset_code_heading' : 'forgot_email_heading').tr,
+                  (codeStep ? 'reset_code_heading' : 'forgot_login_heading').tr,
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   codeStep
-                      ? 'reset_code_desc'.trParams({'email': controller.emailController.text.trim()})
-                      : 'forgot_email_desc'.tr,
+                      // البريد مخفياً من الخادم؛ لحساب غير معروف لا عنوان، فنص عام.
+                      ? (controller.destination.value == null
+                            ? 'reset_code_desc_generic'.tr
+                            : 'reset_code_desc'.trParams({'email': controller.destination.value!}))
+                      : 'forgot_login_desc'.tr,
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
                 ),
@@ -413,17 +417,21 @@ class _EmailStep extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
-            controller: controller.emailController,
+            controller: controller.loginController,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
             textDirection: TextDirection.ltr,
-            autofillHints: const [AutofillHints.email],
-            onChanged: (_) => controller.clearError('email'),
+            autofillHints: const [AutofillHints.username],
+            onChanged: (_) {
+              controller.clearError('login');
+              controller.noResetChannel.value = false;
+            },
             onSubmitted: (_) => controller.sendCode(),
             decoration: RegisterDecor.fieldDecoration(
-              label: 'email'.tr,
-              errorText: controller.errors['email'],
-              prefixIcon: const Icon(Icons.mail_outline_rounded, color: AppColors.primary),
+              label: 'login_identifier_short'.tr,
+              hint: 'login_identifier_hint'.tr,
+              errorText: controller.errors['login'],
+              prefixIcon: const Icon(Icons.person_outline_rounded, color: AppColors.primary),
             ),
           ),
           const SizedBox(height: 16),
@@ -432,6 +440,18 @@ class _EmailStep extends StatelessWidget {
             loading: controller.isSending.value,
             onPressed: controller.isSending.value ? null : controller.sendCode,
           ),
+          const SizedBox(height: 8),
+          // الرمز يصل إلى بريد الحساب؛ الحساب بلا بريد يتواصل معنا (يبرز حين يرد الخادم بذلك).
+          controller.noResetChannel.value
+              ? OutlinedButton.icon(
+                  onPressed: () => ExternalLauncher.openWebPage(ApiConfig.contactUrl),
+                  icon: const Icon(Icons.support_agent_rounded),
+                  label: Text('contact_us'.tr),
+                )
+              : TextButton(
+                  onPressed: () => ExternalLauncher.openWebPage(ApiConfig.contactUrl),
+                  child: Text('no_email_contact_us'.tr, textAlign: TextAlign.center),
+                ),
         ],
       ),
     );
@@ -507,7 +527,7 @@ class _ResetStep extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            TextButton(onPressed: controller.editEmail, child: Text('change_email'.tr)),
+            TextButton(onPressed: controller.editLogin, child: Text('change_login'.tr)),
             TextButton(
               onPressed: waiting > 0 || controller.isSending.value ? null : controller.sendCode,
               child: Text(waiting > 0 ? 'resend_after'.trParams({'sec': '$waiting'}) : 'resend_otp'.tr),

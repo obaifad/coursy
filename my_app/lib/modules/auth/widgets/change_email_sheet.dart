@@ -13,13 +13,14 @@ Future<bool> showChangeEmailSheet(
   BuildContext context, {
   required String initialEmail,
   required ChangeEmailSubmit onSubmit,
+  String? title,
 }) async {
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.card,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (_) => ChangeEmailSheet(initialEmail: initialEmail, onSubmit: onSubmit),
+    builder: (_) => ChangeEmailSheet(initialEmail: initialEmail, onSubmit: onSubmit, title: title),
   );
   return saved == true;
 }
@@ -27,10 +28,13 @@ Future<bool> showChangeEmailSheet(
 /// الورقة تملك حقولها وتتخلّص منها في dispose — أي بعد انتهاء حركة الإغلاق. (التخلّص منها فور عودة
 /// showModalBottomSheet كان يرمي «TextEditingController was used after being disposed» أثناء الإغلاق.)
 class ChangeEmailSheet extends StatefulWidget {
-  const ChangeEmailSheet({super.key, required this.initialEmail, required this.onSubmit});
+  const ChangeEmailSheet({super.key, required this.initialEmail, required this.onSubmit, this.title});
 
   final String initialEmail;
   final ChangeEmailSubmit onSubmit;
+
+  /// عنوان بديل (مثل «إضافة بريد إلكتروني» لحساب بلا بريد).
+  final String? title;
 
   @override
   State<ChangeEmailSheet> createState() => _ChangeEmailSheetState();
@@ -78,7 +82,7 @@ class _ChangeEmailSheetState extends State<ChangeEmailSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'edit_email_title'.tr,
+            widget.title ?? 'edit_email_title'.tr,
             style: AppFonts.tajawal(
               fontSize: AppTextSize.xl,
               fontWeight: FontWeight.w800,
