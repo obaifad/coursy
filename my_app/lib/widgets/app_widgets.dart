@@ -27,6 +27,7 @@ import 'design_system.dart'
         CourseTicketSpec;
 import '../theme/app_motion.dart';
 import 'course_favorite_button.dart';
+import 'motion/course_poster_hero.dart';
 
 part 'app_widgets/course_helpers.dart';
 part 'app_widgets/common_widgets.dart';

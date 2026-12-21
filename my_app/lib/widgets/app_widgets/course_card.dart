@@ -16,6 +16,14 @@ class CourseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return CoursePosterHero(
+      courseId: course.id,
+      onTap: onTap,
+      builder: (context, onTap, poster) => _build(context, onTap, poster),
+    );
+  }
+
+  Widget _build(BuildContext context, VoidCallback? onTap, Widget Function(Widget, String?) poster) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final spec = CourseCardMetrics.ticketSpec(
@@ -57,6 +65,7 @@ class CourseCard extends StatelessWidget {
                       child: _TicketContent(
                         course: course,
                         spec: spec,
+                        poster: poster,
                         favorite: showFavorite
                             ? CourseFavoriteButton(
                                 courseId: course.id,
@@ -128,10 +137,11 @@ class _TicketBodyPainter extends CustomPainter {
 }
 
 class _TicketContent extends StatelessWidget {
-  const _TicketContent({required this.course, required this.spec, this.favorite});
+  const _TicketContent({required this.course, required this.spec, required this.poster, this.favorite});
 
   final CourseModel course;
   final CourseTicketSpec spec;
+  final Widget Function(Widget, String?) poster;
   final Widget? favorite;
 
   @override
@@ -144,7 +154,7 @@ class _TicketContent extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(CourseTicketSpec.inset, CourseTicketSpec.inset, CourseTicketSpec.inset, 0),
           child: SizedBox(
             height: spec.imageHeight,
-            child: _TicketImage(course: course, compact: spec.compact, favorite: favorite),
+            child: _TicketImage(course: course, compact: spec.compact, favorite: favorite, poster: poster),
           ),
         ),
         const SizedBox(height: CourseTicketSpec.gapAfterImage),
@@ -251,10 +261,11 @@ class _DashPainter extends CustomPainter {
 /// الصورة داخل البطاقة بزوايا مدوّرة، مع شارة داكنة (الأكثر طلباً / مقاعد محدودة / جديدة…) في زاوية
 /// النهاية وزر المفضلة في زاوية البداية.
 class _TicketImage extends StatelessWidget {
-  const _TicketImage({required this.course, required this.compact, this.favorite});
+  const _TicketImage({required this.course, required this.compact, required this.poster, this.favorite});
 
   final CourseModel course;
   final bool compact;
+  final Widget Function(Widget, String?) poster;
   final Widget? favorite;
 
   /// مساحة اللمس (48) تبدأ من زاوية الصورة والدائرة في وسطها: تبعد عن الحافة كما تبعد الشارة.
@@ -266,10 +277,13 @@ class _TicketImage extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        _CourseCardImage(
-          course: course,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          fallbackSize: compact ? 26 : 30,
+        poster(
+          _CourseCardImage(
+            course: course,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            fallbackSize: compact ? 26 : 30,
+          ),
+          course.resolvedImageUrl,
         ),
         if (badge != null)
           PositionedDirectional(
