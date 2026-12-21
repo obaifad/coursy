@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../theme/app_fonts.dart';
 
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_system_ui.dart';
 import '../../../widgets/app_widgets.dart';
 import '../../../widgets/design_system.dart';
+import '../../../widgets/motion/liquid_pill.dart';
 import '../../courses/views/courses_views.dart';
 import '../../home/views/home_view.dart';
 import '../../institutes/views/institutes_views.dart';
@@ -172,47 +175,7 @@ class _RootBottomNav extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        Padding(
-                          padding: EdgeInsets.zero,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: _SideNavButton(
-                                  selected: currentIndex == items[0].index,
-                                  icon: currentIndex == items[0].index ? items[0].activeIcon : items[0].icon,
-                                  label: items[0].label,
-                                  onTap: () => onChanged(items[0].index),
-                                ),
-                              ),
-                              Expanded(
-                                child: _SideNavButton(
-                                  selected: currentIndex == items[1].index,
-                                  icon: currentIndex == items[1].index ? items[1].activeIcon : items[1].icon,
-                                  label: items[1].label,
-                                  onTap: () => onChanged(items[1].index),
-                                ),
-                              ),
-                              const SizedBox(width: _RootBottomNav._centerSlotWidth),
-                              Expanded(
-                                child: _SideNavButton(
-                                  selected: currentIndex == items[3].index,
-                                  icon: currentIndex == items[3].index ? items[3].activeIcon : items[3].icon,
-                                  label: items[3].label,
-                                  onTap: () => onChanged(items[3].index),
-                                ),
-                              ),
-                              Expanded(
-                                child: _SideNavButton(
-                                  selected: currentIndex == items[4].index,
-                                  icon: currentIndex == items[4].index ? items[4].activeIcon : items[4].icon,
-                                  label: items[4].label,
-                                  onTap: () => onChanged(items[4].index),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        _LiquidNavRow(currentIndex: currentIndex, items: items, onChanged: onChanged),
                         _CenterNavButton(
                           selected: currentIndex == items[2].index,
                           icon: items[2].activeIcon,
@@ -283,15 +246,29 @@ class _CenterNavButton extends StatelessWidget {
 }
 
 class _SideNavButton extends StatelessWidget {
-  const _SideNavButton({required this.selected, required this.icon, required this.label, required this.onTap});
+  const _SideNavButton({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlight,
+    this.pop = 1,
+  });
 
   final bool selected;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
+  /// 0..1: مدى وصول الحبة السائلة تحت الأيقونة (يلوّنها أبيض). null = الحبة غير مرسومة، فالزر يرسم خلفيته.
+  final double? highlight;
+
+  /// تكبير الأيقونة لحظة وصول الحبة.
+  final double pop;
+
   @override
   Widget build(BuildContext context) {
+    final h = highlight ?? (selected ? 1.0 : 0.0);
     // يُقرأ «زر، محدد» كالزر الأوسط (كان يُقرأ نصاً فقط).
     return Semantics(
       button: true,
@@ -313,11 +290,14 @@ class _SideNavButton extends StatelessWidget {
                   height: 28,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    gradient: selected ? AppGradients.primary : null,
-                    color: selected ? null : Colors.transparent,
+                    gradient: highlight == null && selected ? AppGradients.primary : null,
+                    color: highlight == null && selected ? null : Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
-                  child: Icon(icon, color: selected ? Colors.white : AppColors.textSecondary, size: 19),
+                  child: Transform.scale(
+                    scale: pop,
+                    child: Icon(icon, color: Color.lerp(AppColors.textSecondary, Colors.white, h), size: 19),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -338,6 +318,135 @@ class _SideNavButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// صف الأزرار الجانبية مع حبة متدرجة واحدة «سائلة» تنزلق تحت التبويب المختار (تتمطّط في الطريق) والأيقونة
+/// تنطّ لحظة وصولها. إلى الزر الأوسط تنكمش الحبة نحوه وتختفي تحت دائرته، ومنه تخرج. مع «تقليل الحركة» تقفز فوراً.
+class _LiquidNavRow extends StatefulWidget {
+  const _LiquidNavRow({required this.currentIndex, required this.items, required this.onChanged});
+
+  final int currentIndex;
+  final List<_NavItem> items;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_LiquidNavRow> createState() => _LiquidNavRowState();
+}
+
+class _LiquidNavRowState extends State<_LiquidNavRow> with SingleTickerProviderStateMixin {
+  static const Duration _motion = Duration(milliseconds: 380);
+
+  late final AnimationController _controller = AnimationController(vsync: this, duration: _motion, value: 1);
+  late int _from = widget.currentIndex;
+  late int _to = widget.currentIndex;
+
+  @override
+  void didUpdateWidget(covariant _LiquidNavRow old) {
+    super.didUpdateWidget(old);
+    if (old.currentIndex == widget.currentIndex) return;
+    // من موضع الحبة الحالي إن كانت ما زالت تتحرك: الأقرب للنهاية.
+    _from = _controller.value < 0.5 ? _from : _to;
+    _to = widget.currentIndex;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  static double _interval(double t, double begin, double end) => ((t - begin) / (end - begin)).clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value;
+        final moving = _from != _to && t < 1;
+        double highlight(int index) {
+          if (!moving) return index == _to ? 1 : 0;
+          if (index == _to) return Curves.easeOut.transform(_interval(t, 0.35, 0.85));
+          if (index == _from) return 1 - _interval(t, 0, 0.35);
+          return 0;
+        }
+
+        double pop(int index) {
+          if (!moving || index != _to) return 1;
+          return 1 + 0.18 * math.sin(math.pi * _interval(t, 0.3, 1));
+        }
+
+        Widget side(_NavItem item) {
+          final selected = widget.currentIndex == item.index;
+          return Expanded(
+            child: _SideNavButton(
+              selected: selected,
+              icon: selected ? item.activeIcon : item.icon,
+              label: item.label,
+              onTap: () => widget.onChanged(item.index),
+              highlight: highlight(item.index),
+              pop: pop(item.index),
+            ),
+          );
+        }
+
+        final items = widget.items;
+        return CustomPaint(
+          painter: _NavPillPainter(from: _from, to: _to, t: moving ? t : 1, rtl: rtl),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              side(items[0]),
+              side(items[1]),
+              const SizedBox(width: _RootBottomNav._centerSlotWidth),
+              side(items[3]),
+              side(items[4]),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _NavPillPainter extends CustomPainter {
+  _NavPillPainter({required this.from, required this.to, required this.t, required this.rtl});
+
+  final int from;
+  final int to;
+  final double t;
+  final bool rtl;
+
+  /// مستطيل خلفية الأيقونة (40×28، أعلى العمود بعد حشوة 2) للتبويب [index]؛ للأوسط نقطة في مركزه.
+  Rect _slot(int index, Size size) {
+    const center = _RootBottomNav._centerSlotWidth;
+    final side = (size.width - center) / 4;
+    final x = switch (index) {
+      0 => side / 2,
+      1 => side * 1.5,
+      2 => side * 2 + center / 2,
+      3 => side * 2 + center + side / 2,
+      _ => side * 3 + center + side / 2,
+    };
+    final cx = rtl ? size.width - x : x;
+    if (index == 2) return Rect.fromCenter(center: Offset(cx, 16), width: 0, height: 0);
+    return Rect.fromCenter(center: Offset(cx, 16), width: 40, height: 28);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = liquidRect(_slot(from, size), _slot(to, size), t);
+    LiquidPillPainter(rect: rect, gradient: AppGradients.primary, radius: AppRadius.sm).paint(canvas, size);
+  }
+
+  @override
+  bool shouldRepaint(_NavPillPainter old) => old.from != from || old.to != to || old.t != t || old.rtl != rtl;
 }
 
 class _NavItem {
