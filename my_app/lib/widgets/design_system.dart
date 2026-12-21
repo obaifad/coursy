@@ -16,6 +16,7 @@ import 'app_widgets.dart';
 import '../core/locale/plural.dart';
 
 export 'app_loading.dart';
+export 'motion/stagger_entrance.dart';
 
 part 'design_system/foundations.dart';
 part 'design_system/course_card_metrics.dart';

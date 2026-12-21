@@ -135,22 +135,27 @@ class _Content extends StatelessWidget {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
                 // نفس بطاقة «كل الدورات» البيضاء الأفقية، بطاقة في كل صف.
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) => Padding(
-                      key: ValueKey(courses[i].id),
-                      padding: EdgeInsets.only(bottom: i == courses.length - 1 ? 0 : 12),
-                      child: CourseListCard(
-                        course: courses[i],
-                        onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: courses[i]),
+                sliver: StaggerGroup(
+                  child: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) => Padding(
+                        key: ValueKey(courses[i].id),
+                        padding: EdgeInsets.only(bottom: i == courses.length - 1 ? 0 : 12),
+                        child: StaggerEntrance(
+                          index: i,
+                          child: CourseListCard(
+                            course: courses[i],
+                            onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: courses[i]),
+                          ),
+                        ),
                       ),
+                      childCount: courses.length,
+                      findChildIndexCallback: (key) {
+                        final id = (key as ValueKey<int>).value;
+                        final index = courses.indexWhere((c) => c.id == id);
+                        return index < 0 ? null : index;
+                      },
                     ),
-                    childCount: courses.length,
-                    findChildIndexCallback: (key) {
-                      final id = (key as ValueKey<int>).value;
-                      final index = courses.indexWhere((c) => c.id == id);
-                      return index < 0 ? null : index;
-                    },
                   ),
                 ),
               ),

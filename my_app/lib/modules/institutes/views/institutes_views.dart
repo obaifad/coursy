@@ -97,24 +97,30 @@ class InstitutesView extends GetView<InstitutesController> {
             else
               SliverPadding(
                 padding: AppLayout.scrollPadding(context, rootTab: true, top: 4),
-                sliver: SliverList.separated(
-                  itemCount: institutes.length + 1,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) {
-                    if (i == institutes.length) {
-                      return AppLoadMoreFooter(
-                        hasMore: hasMore,
-                        isLoading: loadingMore,
-                        failed: controller.loadMoreFailed.value,
-                        onLoadMore: controller.loadMoreInstitutes,
+                sliver: StaggerGroup(
+                  key: ValueKey(selectedCityId),
+                  child: SliverList.separated(
+                    itemCount: institutes.length + 1,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (_, i) {
+                      if (i == institutes.length) {
+                        return AppLoadMoreFooter(
+                          hasMore: hasMore,
+                          isLoading: loadingMore,
+                          failed: controller.loadMoreFailed.value,
+                          onLoadMore: controller.loadMoreInstitutes,
+                        );
+                      }
+                      final institute = institutes[i];
+                      return StaggerEntrance(
+                        index: i,
+                        child: InstituteListCard(
+                          institute: institute,
+                          onTap: () => Get.toNamed(AppRoutes.instituteDetails, arguments: institute),
+                        ),
                       );
-                    }
-                    final institute = institutes[i];
-                    return InstituteListCard(
-                      institute: institute,
-                      onTap: () => Get.toNamed(AppRoutes.instituteDetails, arguments: institute),
-                    );
-                  },
+                    },
+                  ),
                 ),
               ),
           ],

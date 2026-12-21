@@ -17,7 +17,7 @@ class CoursePosterHero extends StatefulWidget {
 
   /// يبني البطاقة: [onTap] بديل الضغط الأصلي، و[poster] يلفّ صورة البطاقة بالبطل.
   final Widget Function(BuildContext context, VoidCallback? onTap, Widget Function(Widget image, String? url) poster)
-      builder;
+  builder;
 
   /// البطاقة صاحبة البطل الآن (آخر بطاقة ضُغطت).
   static final ValueNotifier<Object?> active = ValueNotifier<Object?>(null);

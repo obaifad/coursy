@@ -170,15 +170,21 @@ class _FavoritesBody extends StatelessWidget {
       color: AppColors.primary,
       onRefresh: controller.loadFavorites,
       // نفس بطاقة «كل الدورات» البيضاء الأفقية، بطاقة في كل صف.
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(hPad, 16, hPad, AppLayout.scrollBottomInset(context)),
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemCount: courses.length,
-        itemBuilder: (_, i) {
-          final course = courses[i];
-          return _FavoriteItem(key: ValueKey(course.id), course: course, controller: controller);
-        },
+      child: StaggerGroup(
+        child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, AppLayout.scrollBottomInset(context)),
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemCount: courses.length,
+          itemBuilder: (_, i) {
+            final course = courses[i];
+            return StaggerEntrance(
+              key: ValueKey(course.id),
+              index: i,
+              child: _FavoriteItem(course: course, controller: controller),
+            );
+          },
+        ),
       ),
     );
   }
@@ -186,7 +192,7 @@ class _FavoritesBody extends StatelessWidget {
 
 /// بطاقة الدورة الموحّدة (البيضاء الأفقية)؛ قلبها هنا يزيل الدورة (مع تلاشٍ وتراجع).
 class _FavoriteItem extends StatefulWidget {
-  const _FavoriteItem({super.key, required this.course, required this.controller});
+  const _FavoriteItem({required this.course, required this.controller});
 
   final CourseModel course;
   final FavoritesController controller;
