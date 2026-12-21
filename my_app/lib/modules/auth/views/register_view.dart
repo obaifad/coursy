@@ -349,25 +349,25 @@ class _RegisterStepBody extends GetView<AuthController> {
             SizedBox(height: fieldGap),
             Obx(
               () => RegisterFloatingField(
-                controller: controller.emailController,
-                label: 'email_required'.tr,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                prefixIcon: Icons.email_outlined,
-                errorText: _fieldError('email'),
-              ),
-            ),
-            SizedBox(height: fieldGap),
-            Obx(
-              () => RegisterFloatingField(
                 controller: controller.phoneController,
                 label: 'phone_required'.tr,
                 hint: 'phone_hint'.tr,
                 keyboardType: TextInputType.phone,
                 inputFormatters: _phoneInputFormatters,
-                textInputAction: TextInputAction.done,
+                textInputAction: TextInputAction.next,
                 prefixIcon: Icons.phone_android_rounded,
                 errorText: _fieldError('phone'),
+              ),
+            ),
+            SizedBox(height: fieldGap),
+            Obx(
+              () => RegisterFloatingField(
+                controller: controller.emailController,
+                label: 'email_optional'.tr,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.done,
+                prefixIcon: Icons.email_outlined,
+                errorText: _fieldError('email'),
               ),
             ),
           ],

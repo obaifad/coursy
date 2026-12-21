@@ -21,6 +21,8 @@ class RegisterPayload {
 
   final String firstName;
   final String lastName;
+
+  /// اختياري: الهاتف هو المعرّف الأساسي. فارغ = لا يُرسل للخادم (`email` nullable هناك).
   final String email;
   final String password;
   final String passwordConfirmation;
@@ -64,7 +66,7 @@ class RegisterPayload {
     return {
       'first_name': firstName,
       'last_name': lastName,
-      'email': email,
+      if (email.trim().isNotEmpty) 'email': email.trim(),
       'password': password,
       'password_confirmation': passwordConfirmation,
       if (cityId != null) 'city_id': cityId,
