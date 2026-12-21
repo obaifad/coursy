@@ -302,6 +302,7 @@ class _Search extends SearchRepository {
     int? instituteId,
     bool? featured,
     bool? verified,
+    int? page,
     CancelToken? cancelToken,
   }) => FakeApi.call(
     'search',

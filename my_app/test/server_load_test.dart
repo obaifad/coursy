@@ -51,6 +51,7 @@ class _HangingSearch extends SearchRepository {
     int? instituteId,
     bool? featured,
     bool? verified,
+    int? page,
     CancelToken? cancelToken,
   }) async {
     tokens.add(cancelToken);

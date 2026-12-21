@@ -95,12 +95,15 @@ class SearchRepository extends GetxService {
     int? instituteId,
     bool? featured,
     bool? verified,
+    int? page,
     CancelToken? cancelToken,
   }) async {
     final cappedLimit = limit.clamp(1, 50);
     final params = <String, dynamic>{
       'q': query,
       'limit': cappedLimit,
+      // مع `page` يرسل الخادم `meta.<type>.has_more`؛ بدونه الرد كما كان (النسخ القديمة).
+      if (page != null) 'page': page < 1 ? 1 : page,
       if (scope.apiParam != null) 'type': scope.apiParam,
       if (categoryId != null) 'category_id': categoryId,
       if (cityId != null) 'city_id': cityId,
@@ -111,27 +114,52 @@ class SearchRepository extends GetxService {
       if (verified == true) 'verified': 1,
     };
 
-    final result = await _client.handle(() => _client.get(ApiEndpoints.search, query: params, cancelToken: cancelToken), (data) {
-      final normalized = normalizeApiBody(data);
-      if (normalized is! Map<String, dynamic>) {
-        return SearchResult();
-      }
-      final map = extractObjectMap(normalized) ?? normalized;
+    final result = await _client.handle(
+      () => _client.get(ApiEndpoints.search, query: params, cancelToken: cancelToken),
+      (data) {
+        final normalized = normalizeApiBody(data);
+        if (normalized is! Map<String, dynamic>) {
+          return SearchResult();
+        }
+        final map = extractObjectMap(normalized) ?? normalized;
 
-      final courseMaps = map.containsKey('courses') ? extractListMap(map['courses']) : const <Map<String, dynamic>>[];
-      final instituteMaps = _extractInstituteMaps(map);
-      final instructorMaps = map.containsKey('instructors')
-          ? extractListMap(map['instructors'])
-          : const <Map<String, dynamic>>[];
+        final courseMaps = map.containsKey('courses') ? extractListMap(map['courses']) : const <Map<String, dynamic>>[];
+        final instituteMaps = _extractInstituteMaps(map);
+        final instructorMaps = map.containsKey('instructors')
+            ? extractListMap(map['instructors'])
+            : const <Map<String, dynamic>>[];
 
-      return SearchResult(
-        courses: courseMaps.map(CourseModel.fromJson).toList(),
-        institutes: instituteMaps.map(InstituteModel.fromJson).toList(),
-        instructors: instructorMaps.map(InstructorModel.fromJson).toList(),
-      );
-    });
+        final totals = coerceMap(map['totals']);
+        final meta = coerceMap(map['meta']);
+        return SearchResult(
+          courses: courseMaps.map(CourseModel.fromJson).toList(),
+          institutes: instituteMaps.map(InstituteModel.fromJson).toList(),
+          instructors: instructorMaps.map(InstructorModel.fromJson).toList(),
+          coursesTotal: _total(totals, 'courses'),
+          institutesTotal: _total(totals, 'institutes'),
+          instructorsTotal: _total(totals, 'instructors'),
+          coursesHasMore: _hasMore(meta, 'courses'),
+          institutesHasMore: _hasMore(meta, 'institutes'),
+          instructorsHasMore: _hasMore(meta, 'instructors'),
+        );
+      },
+    );
 
     return _enrichSearchResult(result);
+  }
+
+  /// العدد الكلي من `totals` (القوائم مقصوصة بـ `limit`)؛ null إن لم يرسله الخادم.
+  static int? _total(Map<String, dynamic>? totals, String key) {
+    final value = totals?[key];
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  /// `meta.<type>.has_more`؛ null إن لم يُرسل (طلب بلا `page` أو خادم أقدم).
+  static bool? _hasMore(Map<String, dynamic>? meta, String key) {
+    final value = coerceMap(meta?[key])?['has_more'];
+    if (value == null) return null;
+    return value == true || value == 1 || value.toString() == 'true';
   }
 
   List<Map<String, dynamic>> _extractInstituteMaps(Map<String, dynamic> map) {
@@ -163,7 +191,17 @@ class SearchRepository extends GetxService {
         ? result.institutes
         : await _enrichInstitutes(result.institutes, searchCourses: result.courses);
 
-    return SearchResult(courses: courses, institutes: institutes, instructors: result.instructors);
+    return SearchResult(
+      courses: courses,
+      institutes: institutes,
+      instructors: result.instructors,
+      coursesTotal: result.coursesTotal,
+      institutesTotal: result.institutesTotal,
+      instructorsTotal: result.instructorsTotal,
+      coursesHasMore: result.coursesHasMore,
+      institutesHasMore: result.institutesHasMore,
+      instructorsHasMore: result.instructorsHasMore,
+    );
   }
 
   /// استكمال عدد الدورات/التقييم/اللوغو من كاش قائمة المعاهد (بدون طلبات إضافية).
@@ -186,15 +224,38 @@ class SearchRepository extends GetxService {
 }
 
 class SearchResult {
-  SearchResult({this.courses = const [], this.institutes = const [], this.instructors = const []});
+  SearchResult({
+    this.courses = const [],
+    this.institutes = const [],
+    this.instructors = const [],
+    this.coursesTotal,
+    this.institutesTotal,
+    this.instructorsTotal,
+    this.coursesHasMore,
+    this.institutesHasMore,
+    this.instructorsHasMore,
+  });
+
+  /// هل بعد هذه الصفحة المزيد (`meta`)؛ null = لم يُرسل.
+  final bool? coursesHasMore;
+  final bool? institutesHasMore;
+  final bool? instructorsHasMore;
 
   final List<CourseModel> courses;
   final List<InstituteModel> institutes;
   final List<InstructorModel> instructors;
 
-  int get totalCourses => courses.length;
-  int get totalInstitutes => institutes.length;
-  int get totalInstructors => instructors.length;
+  /// الأعداد الكلية من `totals` في رد الخادم (null = لم تُرسل).
+  final int? coursesTotal;
+  final int? institutesTotal;
+  final int? instructorsTotal;
+
+  /// العدد الحقيقي: `totals` من الخادم، وإلا عدد العناصر المستلمة (مقصوص بـ `limit`).
+  int get totalCourses => _atLeast(coursesTotal, courses.length);
+  int get totalInstitutes => _atLeast(institutesTotal, institutes.length);
+  int get totalInstructors => _atLeast(instructorsTotal, instructors.length);
+
+  static int _atLeast(int? total, int received) => total == null || total < received ? received : total;
 
   bool get isEmpty => courses.isEmpty && institutes.isEmpty && instructors.isEmpty;
   bool get isNotEmpty => !isEmpty;

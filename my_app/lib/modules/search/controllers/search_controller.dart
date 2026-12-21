@@ -67,9 +67,21 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   final totalInstructors = 0.obs;
   final queryText = ''.obs;
 
+  /// «عرض النتائج» بلا نص ولا فلاتر: تصفّح كل شيء (دورات ومعاهد ومدرّسين). يُلغى عند الكتابة أو مسح الفلاتر.
+  final browsingAll = false.obs;
+
   /// عدد النتائج لكل تبويب نطاق في آخر بحث. تبويب النطاق الحالي من نتيجته، والباقي من طلب «الكل» موازٍ
   /// (يُعاد فقط حين يتغيّر النص أو الفلاتر — لا عند التنقل بين التبويبات). غياب المفتاح = غير معروف.
   final scopeCounts = <SearchScope, int>{}.obs;
+
+  /// تحميل المزيد تلقائياً عند النزول لآخر القائمة — في تبويب نوع واحد فقط («الكل» لمحة سريعة).
+  final hasMore = false.obs;
+  final isLoadingMore = false.obs;
+  final loadMoreFailed = false.obs;
+  int _page = 1;
+
+  /// يزيد مع كل بحث جديد: صفحة لاحقة من بحث سابق لا تُضاف للنتائج.
+  int _searchGeneration = 0;
 
   /// عدد النتائج لو طُبّقت مسودة ورقة الفلاتر (null = غير معروف بعد).
   final previewCount = RxnInt();
@@ -111,7 +123,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   bool get hasAnyResults => courses.isNotEmpty || institutes.isNotEmpty || instructors.isNotEmpty;
 
   /// هناك ما يُبحث عنه: نص أو فلتر — وإلا تعرض الشاشة آخر عمليات البحث.
-  bool get hasQuery => queryText.value.trim().isNotEmpty || hasActiveFilters;
+  bool get hasQuery => queryText.value.trim().isNotEmpty || hasActiveFilters || browsingAll.value;
 
   @override
   void onInit() {
@@ -146,6 +158,9 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   }
 
   void _onQueryChanged() {
+    // المستمع يُستدعى أيضاً عند تغيّر المؤشر/التحديد فقط: لا بحث جديد إن لم يتغيّر النص.
+    if (queryController.text == queryText.value) return;
+    browsingAll.value = false;
     queryText.value = queryController.text;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 360), () => runSearch(resetPage: true, saveRecent: false));
@@ -154,10 +169,12 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   Future<void> runSearch({bool resetPage = true, bool saveRecent = true, String? overrideQuery}) async {
     final text = (overrideQuery ?? queryController.text).trim();
 
-    if (text.isEmpty && !hasActiveFilters) {
+    if (text.isEmpty && !hasActiveFilters && !browsingAll.value) {
       // جلسة جديدة تُبطل بحثاً سابقاً ما زال جارياً — كانت نتائجه تعود بعد مسح الحقل.
       beginLoad();
       _searchCancel = _renew(_searchCancel);
+      _searchGeneration++;
+      _resetPaging();
       _clearResults();
       errorMessage.value = null;
       isSearching.value = false;
@@ -173,6 +190,8 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
 
     final session = beginLoad();
     final cancel = _searchCancel = _renew(_searchCancel);
+    _searchGeneration++;
+    _resetPaging();
     final scope = selectedScope.value;
     final filters = appliedFilters;
     final countsKey = _keyFor(text, filters);
@@ -181,9 +200,21 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     final needsCounts = scope != SearchScope.all && keyChanged;
 
     try {
-      final scopedFuture = _search(text, scope, filters, cancelToken: cancel);
+      // تبويب نوع واحد: الصفحة الأولى بـ `page=1` كي يرسل الخادم `has_more`.
+      final scopedFuture = _search(
+        text,
+        scope,
+        filters,
+        cancelToken: cancel,
+        page: scope == SearchScope.all ? null : 1,
+      );
       final countsFuture = needsCounts
-          ? _search(text, SearchScope.all, filters, cancelToken: cancel).then<SearchResult?>((r) => r, onError: (Object _) => null)
+          ? _search(
+              text,
+              SearchScope.all,
+              filters,
+              cancelToken: cancel,
+            ).then<SearchResult?>((r) => r, onError: (Object _) => null)
           : Future<SearchResult?>.value();
       final result = await scopedFuture;
       final all = await countsFuture;
@@ -197,6 +228,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
         totalInstructors.value = result.totalInstructors;
         _updateScopeCounts(scope, result, all: all, keyChanged: keyChanged);
         _countsKey = countsKey;
+        hasMore.value = _hasMoreIn(result, scope);
       });
     } on ApiCancelledException {
       return;
@@ -210,11 +242,80 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     }
   }
 
-  Future<SearchResult> _search(String text, SearchScope scope, SearchFilters filters, {CancelToken? cancelToken}) {
+  /// الصفحة التالية لتبويب النوع الحالي، بنفس النص والفلاتر والحد. صفحة واحدة في كل مرة
+  /// (الاستضافة تحدّ الاتصالات بقاعدة البيانات)، وتُتجاهل العناصر المكررة إن انزاحت القائمة.
+  Future<void> loadMore() async {
+    final scope = selectedScope.value;
+    if (scope == SearchScope.all || !hasMore.value || isLoadingMore.value || isSearching.value) return;
+    final generation = _searchGeneration;
+    final cancel = _searchCancel;
+    final text = queryText.value.trim();
+    final filters = appliedFilters;
+    final page = _page + 1;
+    isLoadingMore.value = true;
+    loadMoreFailed.value = false;
+    try {
+      final result = await _search(text, scope, filters, cancelToken: cancel, page: page);
+      if (generation != _searchGeneration) return;
+      _page = page;
+      switch (scope) {
+        case SearchScope.courses:
+          _appendNew(courses, result.courses, (c) => c.id);
+        case SearchScope.institutes:
+          _appendNew(institutes, result.institutes, (i) => i.id);
+        case SearchScope.instructors:
+          _appendNew(instructors, result.instructors, (i) => i.id);
+        case SearchScope.all:
+          break;
+      }
+      hasMore.value = _hasMoreIn(result, scope);
+    } on ApiCancelledException {
+      return;
+    } catch (_) {
+      if (generation == _searchGeneration) loadMoreFailed.value = true;
+    } finally {
+      if (generation == _searchGeneration) isLoadingMore.value = false;
+    }
+  }
+
+  static void _appendNew<T>(RxList<T> list, List<T> page, Object Function(T) id) {
+    final seen = list.map(id).toSet();
+    list.addAll(page.where((item) => seen.add(id(item))));
+  }
+
+  /// `has_more` من الخادم؛ إن لم يُرسله فلا تحميل إضافي (خادم أقدم).
+  static bool _hasMoreIn(SearchResult result, SearchScope scope) {
+    switch (scope) {
+      case SearchScope.courses:
+        return result.coursesHasMore ?? false;
+      case SearchScope.institutes:
+        return result.institutesHasMore ?? false;
+      case SearchScope.instructors:
+        return result.instructorsHasMore ?? false;
+      case SearchScope.all:
+        return false;
+    }
+  }
+
+  void _resetPaging() {
+    _page = 1;
+    hasMore.value = false;
+    isLoadingMore.value = false;
+    loadMoreFailed.value = false;
+  }
+
+  Future<SearchResult> _search(
+    String text,
+    SearchScope scope,
+    SearchFilters filters, {
+    CancelToken? cancelToken,
+    int? page,
+  }) {
     return _searchRepository.search(
       query: text,
       scope: scope,
       limit: _limit,
+      page: page,
       categoryId: filters.categoryId,
       cityId: filters.cityId,
       level: filters.level,
@@ -295,6 +396,8 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     selectedCategoryId.value = categoryId;
     selectedLevel.value = level ?? '';
     selectedStudyType.value = studyType ?? '';
+    // كل الفلاتر «الكل» والنص فارغ: المستخدم طلب رؤية كل النتائج.
+    browsingAll.value = queryController.text.trim().isEmpty && !hasActiveFilters;
     runSearch(resetPage: true, saveRecent: queryController.text.trim().isNotEmpty);
   }
 
@@ -303,6 +406,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     selectedCategoryId.value = null;
     selectedLevel.value = '';
     selectedStudyType.value = '';
+    browsingAll.value = false;
     runSearch(resetPage: true, saveRecent: false);
   }
 
@@ -325,10 +429,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   void previewFilters(SearchFilters draft) {
     _previewDebounce?.cancel();
     final text = queryController.text.trim();
-    if (text.isEmpty && draft.isEmpty) {
-      _resetPreview();
-      return;
-    }
+    // بلا نص ولا فلاتر يُسأل الخادم أيضاً: «عرض N نتيجة» = كل ما في المنصة (كان الزر بلا عدد).
     // المسودة = المطبّق: العدد معروف من آخر بحث، بلا طلب جديد.
     final known = draft == appliedFilters && !isSearching.value ? countFor(selectedScope.value) : null;
     if (known != null) {

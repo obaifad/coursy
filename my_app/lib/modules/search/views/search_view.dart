@@ -184,6 +184,14 @@ class _SearchScrollViewState extends State<_SearchScrollView> {
             const SizedBox(height: 10),
             for (var j = 1; j < sections[i].length; j++) ...[if (j > 1) const SizedBox(height: 12), sections[i][j]],
           ],
+          // آخر عنصر في القائمة الكسولة: لا يُبنى إلا قرب نهايتها، فيطلب الصفحة التالية حينها فقط.
+          if (scope != SearchScope.all)
+            AppLoadMoreFooter(
+              hasMore: controller.hasMore.value,
+              isLoading: controller.isLoadingMore.value,
+              failed: controller.loadMoreFailed.value,
+              onLoadMore: controller.loadMore,
+            ),
         ],
       ),
     );
