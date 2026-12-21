@@ -58,6 +58,10 @@ Widget _app(Widget child, {String locale = 'ar'}) => GetMaterialApp(
 
 Finder get _heart => find.byType(CourseFavoriteButton);
 
+/// حركة الإضافة (النبضة والانفجار معاً).
+Animation<double> _burst(WidgetTester tester) =>
+    tester.widget<ScaleTransition>(find.descendant(of: _heart, matching: find.byType(ScaleTransition)).first).scale;
+
 void main() {
   tearDown(Get.reset);
 
@@ -168,6 +172,37 @@ void main() {
       _app(SizedBox(width: 170, height: 420, child: CourseCard(course: course, showFavorite: false))),
     );
     expect(_heart, findsNothing);
+  });
+
+  testWidgets('adding plays the burst for 600ms; removing stays still', (tester) async {
+    await _setup(loggedIn: true);
+    await tester.pumpWidget(_app(const CourseFavoriteButton(courseId: 7, plain: true)));
+
+    await tester.tap(_heart);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_burst(tester).status, AnimationStatus.forward);
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(_burst(tester).status, AnimationStatus.completed);
+
+    await tester.tap(_heart);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(_burst(tester).status, AnimationStatus.completed);
+    expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
+  });
+
+  testWidgets('no burst with reduced motion', (tester) async {
+    await _setup(loggedIn: true);
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: _app(const CourseFavoriteButton(courseId: 7, plain: true)),
+      ),
+    );
+    await tester.tap(_heart);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(_burst(tester).status, AnimationStatus.dismissed);
+    expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
   });
 
   testWidgets('a failed request puts the heart back', (tester) async {
