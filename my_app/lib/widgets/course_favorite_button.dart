@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import '../core/navigation/route_motion_builder.dart';
@@ -61,11 +62,13 @@ class _CourseFavoriteButtonState extends State<CourseFavoriteButton> with Single
   @override
   void initState() {
     super.initState();
-    _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 450));
+    // 600ms: النبضة بأول 450 (كما كانت)، والنقاط تكمل حتى 600.
+    _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
     _scale = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.3).chain(CurveTween(curve: Curves.easeOut)), weight: 40),
-      TweenSequenceItem(tween: Tween(begin: 1.3, end: 0.92).chain(CurveTween(curve: Curves.easeInOut)), weight: 30),
-      TweenSequenceItem(tween: Tween(begin: 0.92, end: 1.0).chain(CurveTween(curve: Curves.easeOut)), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.3).chain(CurveTween(curve: Curves.easeOut)), weight: 30),
+      TweenSequenceItem(tween: Tween(begin: 1.3, end: 0.92).chain(CurveTween(curve: Curves.easeInOut)), weight: 22.5),
+      TweenSequenceItem(tween: Tween(begin: 0.92, end: 1.0).chain(CurveTween(curve: Curves.easeOut)), weight: 22.5),
+      TweenSequenceItem(tween: ConstantTween(1.0), weight: 25),
     ]).animate(_pulse);
   }
 
@@ -128,39 +131,47 @@ class _CourseFavoriteButtonState extends State<CourseFavoriteButton> with Single
             onTap: () => _toggle(service),
             child: SizedBox.square(
               dimension: CourseFavoriteButton.tapTarget,
-              child: Center(
-                child: ScaleTransition(
-                  scale: _scale,
-                  child: widget.plain
-                      ? SizedBox.square(
-                          dimension: widget.diameter,
-                          child: Center(
-                            child: Icon(
-                              isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              size: widget.diameter * 0.78,
-                              color: isFavorite ? AppColors.danger : AppColors.textSecondary,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  // انفجار الإضافة: حلقة و8 نقاط حول القلب، تُرسم فقط أثناء الحركة (طبقة رسم مستقلة).
+                  Positioned.fill(
+                    child: IgnorePointer(child: CustomPaint(painter: _HeartBurstPainter(_pulse, widget.diameter))),
+                  ),
+                  ScaleTransition(
+                    scale: _scale,
+                    child: widget.plain
+                        ? SizedBox.square(
+                            dimension: widget.diameter,
+                            child: Center(
+                              child: Icon(
+                                isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                size: widget.diameter * 0.78,
+                                color: isFavorite ? AppColors.danger : AppColors.textSecondary,
+                              ),
+                            ),
+                          )
+                        : _GlassCircle(
+                            diameter: widget.diameter,
+                            blur: widget.blurBackground,
+                            dark: widget.dark,
+                            active: isFavorite,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                              child: Icon(
+                                isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                key: ValueKey(isFavorite),
+                                size: iconSize,
+                                color: isFavorite
+                                    ? AppColors.danger
+                                    : (widget.dark ? Colors.white : AppColors.textPrimary),
+                              ),
                             ),
                           ),
-                        )
-                      : _GlassCircle(
-                          diameter: widget.diameter,
-                          blur: widget.blurBackground,
-                          dark: widget.dark,
-                          active: isFavorite,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 200),
-                            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-                            child: Icon(
-                              isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              key: ValueKey(isFavorite),
-                              size: iconSize,
-                              color: isFavorite
-                                  ? AppColors.danger
-                                  : (widget.dark ? Colors.white : AppColors.textPrimary),
-                            ),
-                          ),
-                        ),
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -233,4 +244,51 @@ class _GlassCircle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// حلقة بنفسجية تتّسع وتختفي، و8 نقاط بنفسجية ووردية تطير للخارج وتصغر. لا شيء خارج الحركة.
+class _HeartBurstPainter extends CustomPainter {
+  _HeartBurstPainter(this.animation, this.diameter) : super(repaint: animation);
+
+  final Animation<double> animation;
+  final double diameter;
+
+  static const _violet = Color(0xFF6C63FF);
+  static const _pink = Color(0xFFFF5C8A);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = animation.value;
+    if (t <= 0 || t >= 1 || animation.status == AnimationStatus.reverse) return;
+    final c = size.center(Offset.zero);
+    final d = diameter;
+
+    final ring = (t / 0.5).clamp(0.0, 1.0);
+    if (ring < 1) {
+      final e = Curves.easeOut.transform(ring);
+      canvas.drawCircle(
+        c,
+        d * (0.35 + 0.5 * e),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = d * 0.2 * (1 - e)
+          ..color = _violet.withValues(alpha: 0.9 * (1 - ring)),
+      );
+    }
+
+    final dots = ((t - 0.12) / 0.78).clamp(0.0, 1.0);
+    if (dots > 0 && dots < 1) {
+      final e = Curves.easeOut.transform(dots);
+      final paint = Paint();
+      for (var k = 0; k < 8; k++) {
+        final a = k * math.pi / 4 + math.pi / 8;
+        final r = d * (0.45 + 0.42 * e);
+        paint.color = (k.isEven ? _violet : _pink).withValues(alpha: 1 - dots * 0.4);
+        canvas.drawCircle(c + Offset(math.cos(a) * r, math.sin(a) * r), d * 0.09 * (1 - dots) + 0.4, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeartBurstPainter old) => old.diameter != diameter || old.animation != animation;
 }

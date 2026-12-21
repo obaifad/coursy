@@ -16,6 +16,7 @@ import '../../../theme/app_colors.dart';
 import '../../../widgets/app_skeletons.dart';
 import '../../../widgets/app_widgets.dart';
 import '../../../widgets/course_favorite_button.dart';
+import '../../../widgets/motion/course_poster_hero.dart';
 import '../../../modules/auth/widgets/register_form_widgets.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/registration_closed_dialog.dart';
@@ -299,7 +300,11 @@ SliverAppBar _buildCourseHeroSliver({
             left: 0,
             right: 0,
             bottom: _CourseHero.sheetLip,
-            child: _CourseHeroImage(imagePath: item.imageUrl),
+            child: CoursePosterHero.destination(
+              courseId: item.id,
+              url: ApiConfig.resolveMediaUrl(item.imageUrl),
+              child: _CourseHeroImage(imagePath: item.imageUrl),
+            ),
           ),
           // بداية الورقة البيضاء: حافة مدوّرة تعلو أسفل الصورة قليلاً.
           const Positioned(

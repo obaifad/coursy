@@ -36,6 +36,14 @@ class CourseListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return CoursePosterHero(
+      courseId: course.id,
+      onTap: onTap,
+      builder: (context, onTap, poster) => _build(context, onTap, poster),
+    );
+  }
+
+  Widget _build(BuildContext context, VoidCallback? onTap, Widget Function(Widget, String?) poster) {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -76,7 +84,10 @@ class CourseListCard extends StatelessWidget {
                   bottom: padding,
                   start: padding,
                   width: thumbSize,
-                  child: _CourseCardImage(course: course, borderRadius: _thumbRadius, fallbackSize: 28),
+                  child: poster(
+                    _CourseCardImage(course: course, borderRadius: _thumbRadius, fallbackSize: 28),
+                    course.resolvedImageUrl,
+                  ),
                 ),
                 // القلب هنا لا داخل صف التصنيف: Flutter لا يقبل اللمس خارج حدود الأب، فكان 48 مرسوماً داخل مكان
                 // 28×26 يستقبل اللمس — والضغطة على حافته تفتح الدورة. مركزه في مكانه السابق تماماً.

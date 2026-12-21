@@ -140,7 +140,11 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
         CourseCardStyle.list => AppSliverCourseListSkeleton(padding: gridPadding),
         CourseCardStyle.boardingPass => AppSliverBoardingSkeleton(padding: gridPadding),
       },
-      contentBuilder: (context) => _loaded(context, gridPadding, aurora, courses, error),
+      // مفتاح الفلتر والترتيب: كل قائمة جديدة تدخل بطاقاتها بالتتابع من جديد.
+      contentBuilder: (context) => StaggerGroup(
+        key: ValueKey('${c.selectedCategoryId.value}|${c.selectedSort.value}'),
+        child: _loaded(context, gridPadding, aurora, courses, error),
+      ),
     );
   }
 
@@ -167,7 +171,10 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
           gridDelegate: AppGridLayouts.auroraGridFor(context),
           itemBuilder: (_, i) {
             final course = courses[i];
-            return CourseAuroraCard(course: course, onTap: () => open(course));
+            return StaggerEntrance(
+              index: i,
+              child: CourseAuroraCard(course: course, onTap: () => open(course)),
+            );
           },
         ),
       );
@@ -180,7 +187,10 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (_, i) {
             final course = courses[i];
-            return CourseListCard(course: course, onTap: () => open(course));
+            return StaggerEntrance(
+              index: i,
+              child: CourseListCard(course: course, onTap: () => open(course)),
+            );
           },
         ),
       );
@@ -192,9 +202,12 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (_, i) {
           final course = courses[i];
-          return CourseBoardingCard(
-            course: course,
-            onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: course),
+          return StaggerEntrance(
+            index: i,
+            child: CourseBoardingCard(
+              course: course,
+              onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: course),
+            ),
           );
         },
       ),

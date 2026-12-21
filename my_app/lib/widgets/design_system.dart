@@ -10,11 +10,13 @@ import '../core/assets/app_assets.dart';
 import '../core/models/app_models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_system_ui.dart';
+import 'motion/chalk_sketch.dart';
 import 'app_loading.dart';
 import 'app_widgets.dart';
 import '../core/locale/plural.dart';
 
 export 'app_loading.dart';
+export 'motion/stagger_entrance.dart';
 
 part 'design_system/foundations.dart';
 part 'design_system/course_card_metrics.dart';

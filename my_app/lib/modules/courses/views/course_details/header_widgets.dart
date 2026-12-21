@@ -63,8 +63,7 @@ class _QuickStatsGrid extends StatelessWidget {
     final stats = <_StatItem>[
       if ((item.levelCode ?? '').trim().isNotEmpty) _StatItem(Icons.bar_chart_rounded, item.level),
       if (item.studyType != null && item.studyType!.isNotEmpty) _StatItem(Icons.laptop_mac_rounded, item.studyType!),
-      if (item.certificateAvailable)
-        _StatItem(Icons.verified_rounded, 'course_certificate_yes'.tr, highlighted: true),
+      if (item.certificateAvailable) _StatItem(Icons.verified_rounded, 'course_certificate_yes'.tr, highlighted: true),
     ];
     if (stats.isEmpty) return const SizedBox.shrink();
 
