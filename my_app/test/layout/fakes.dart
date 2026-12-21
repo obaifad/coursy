@@ -125,6 +125,7 @@ class _Courses extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) => FakeApi.call('fetchCoursesPage', () => _page(sampleCourses()));
   @override
   Future<List<CourseModel>> fetchCourses({Map<String, dynamic>? query}) => FakeApi.call('fetchCourses', sampleCourses);
@@ -151,6 +152,7 @@ class _Institutes extends InstituteRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) => FakeApi.call('fetchInstitutesPage', () => _page(sampleInstitutes()));
   @override
   Future<List<InstituteModel>> fetchInstitutes({Map<String, dynamic>? query}) =>
@@ -170,6 +172,7 @@ class _Instructors extends InstructorRepository {
     int? instituteId,
     String? subjectKey,
     int? specializationId,
+    CancelToken? cancelToken,
   }) => FakeApi.call('fetchInstructorsPage', () => _page(sampleInstructors()));
   @override
   Future<List<InstructorModel>> fetchInstructors({

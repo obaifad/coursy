@@ -150,6 +150,7 @@ class InstitutesController extends GetxController with LatestLoadGuard, InitialL
         page: 1,
         perPage: _perPage,
         query: {if (cityId != null) 'city_id': cityId},
+        cancelToken: session.cancelToken,
       );
       applyIfCurrent(session, () {
         institutes.assignAll(result.items);
@@ -183,6 +184,7 @@ class InstitutesController extends GetxController with LatestLoadGuard, InitialL
         page: nextPage,
         perPage: _perPage,
         query: {if (cityId != null) 'city_id': cityId},
+        cancelToken: session.cancelToken,
       );
       applyIfCurrent(session, () {
         institutes.addAll(result.items);

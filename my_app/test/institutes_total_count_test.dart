@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -42,6 +43,7 @@ class _Paged extends InstituteRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async => _pageOf(page, total: totals[query?['city_id'] as int?] ?? 0, perPage: perPage);
 }
 

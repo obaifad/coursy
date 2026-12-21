@@ -51,6 +51,7 @@ class _PageTwoFails extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     calls++;
     if (page > 1) throw ApiException('error_connection_timeout', statusCode: null);

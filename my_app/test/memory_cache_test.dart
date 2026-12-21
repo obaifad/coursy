@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -24,6 +25,7 @@ class _CountingCourses extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     pages++;
     final items = sampleCourses();

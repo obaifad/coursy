@@ -145,6 +145,7 @@ class PrivateInstructorsController extends GetxController with LatestLoadGuard, 
         isPrivate: true,
         subjectKey: _selectedSpecializationId == null ? selectedSubjectKey.value : null,
         specializationId: _selectedSpecializationId,
+        cancelToken: session.cancelToken,
       );
       applyIfCurrent(session, () {
         instructors.assignAll(result.items);
@@ -184,6 +185,7 @@ class PrivateInstructorsController extends GetxController with LatestLoadGuard, 
         isPrivate: true,
         subjectKey: _selectedSpecializationId == null ? subject : null,
         specializationId: _selectedSpecializationId,
+        cancelToken: session.cancelToken,
       );
       applyIfCurrent(session, () {
         instructors.addAll(result.items);

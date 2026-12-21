@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,7 @@ class _RecordingCourses extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     final request = _Request(page, {...?query});
     requests.add(request);

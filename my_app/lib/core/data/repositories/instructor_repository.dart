@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:get/get.dart';
 
 import '../../models/app_models.dart';
@@ -57,12 +58,14 @@ class InstructorRepository extends GetxService {
     int? instituteId,
     String? subjectKey,
     int? specializationId,
+    CancelToken? cancelToken,
   }) async {
     final resolvedSpecId = specializationId ?? specializationIdFromFilterKey(subjectKey);
     final result = await _client.handle(
       () => _client.get(
         ApiEndpoints.instructors,
         query: _instructorsQuery(page, perPage, isPrivate, instituteId, resolvedSpecId),
+        cancelToken: cancelToken,
       ),
       (data) => PaginatedResult<InstructorModel>.fromBody(data, InstructorModel.fromJson),
     );

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -43,6 +44,7 @@ class _ByCategory extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     final id = query?['category_id'] as int?;
     requests.add(id);
