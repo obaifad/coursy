@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -41,6 +42,7 @@ class _PagedCourses extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     final count = (total - (page - 1) * perPage).clamp(0, perPage);
     return PaginatedResult<CourseModel>(
@@ -82,6 +84,7 @@ class _PagedInstructors extends InstructorRepository {
     int? instituteId,
     String? subjectKey,
     int? specializationId,
+    CancelToken? cancelToken,
   }) async {
     final call = _Call(subjectKey, page);
     calls.add(call);

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:get/get.dart';
 
 import '../../models/app_models.dart';
@@ -25,10 +26,11 @@ class InstituteRepository extends GetxService {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     final mergedQuery = <String, dynamic>{...?query, 'page': page, 'per_page': perPage};
     return _client.handle(
-      () => _client.get(ApiEndpoints.institutes, query: mergedQuery),
+      () => _client.get(ApiEndpoints.institutes, query: mergedQuery, cancelToken: cancelToken),
       (data) => PaginatedResult<InstituteModel>.fromBody(data, InstituteModel.fromJson),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:my_app/core/data/repositories/city_repository.dart';
@@ -44,6 +45,7 @@ class _CategoryPages extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async => pages.page(page);
 }
 

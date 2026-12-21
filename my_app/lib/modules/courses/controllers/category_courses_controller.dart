@@ -105,7 +105,12 @@ class CategoryCoursesController extends GetxController with LatestLoadGuard, Ini
     isLoading.value = isInitialLoad;
     errorMessage.value = null;
     try {
-      final result = await _repository.fetchCoursesPage(page: 1, perPage: _perPage, query: _query);
+      final result = await _repository.fetchCoursesPage(
+        page: 1,
+        perPage: _perPage,
+        query: _query,
+        cancelToken: session.cancelToken,
+      );
       applyIfCurrent(session, () {
         courses.assignAll(result.items);
         totalCount.value = result.total;
@@ -131,7 +136,12 @@ class CategoryCoursesController extends GetxController with LatestLoadGuard, Ini
     final sort = selectedSort.value;
     try {
       final nextPage = _page + 1;
-      final result = await _repository.fetchCoursesPage(page: nextPage, perPage: _perPage, query: _query);
+      final result = await _repository.fetchCoursesPage(
+        page: nextPage,
+        perPage: _perPage,
+        query: _query,
+        cancelToken: session.cancelToken,
+      );
       applyIfCurrent(session, () {
         courses.addAll(result.items);
         _page = nextPage;

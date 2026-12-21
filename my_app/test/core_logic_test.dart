@@ -94,6 +94,32 @@ void main() {
       probe.beginLoad();
       expect(probe.shouldApply(loadMore), isFalse);
     });
+
+    test('a newer load cancels the older request on the network (fast filter taps)', () {
+      final probe = _GuardProbe();
+      final first = probe.beginLoad();
+      final loadMore = probe.currentLoad();
+      expect(loadMore.cancelToken, same(first.cancelToken));
+      expect(first.cancelToken!.isCancelled, isFalse);
+
+      final second = probe.beginLoad();
+      expect(first.cancelToken!.isCancelled, isTrue);
+      expect(second.cancelToken!.isCancelled, isFalse);
+    });
+
+    test('other load kinds keep their requests; closing cancels everything', () {
+      final probe = _GuardProbe();
+      final filters = probe.beginLoad('filters');
+      final list = probe.beginLoad();
+      probe.beginLoad();
+      expect(filters.cancelToken!.isCancelled, isFalse);
+      expect(list.cancelToken!.isCancelled, isTrue);
+
+      final latest = probe.currentLoad();
+      probe.onClose();
+      expect(filters.cancelToken!.isCancelled, isTrue);
+      expect(latest.cancelToken!.isCancelled, isTrue);
+    });
   });
 
   test('periodic check merges into My Courses without dropping enrollments', () {

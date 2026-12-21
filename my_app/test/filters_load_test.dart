@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:my_app/core/data/repositories/category_repository.dart';
@@ -38,6 +39,7 @@ class _FakeCourseRepository extends CourseRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 10));
     return _emptyPage();
@@ -64,6 +66,7 @@ class _FakeInstituteRepository extends InstituteRepository {
     int page = 1,
     int perPage = 15,
     Map<String, dynamic>? query,
+    CancelToken? cancelToken,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 10));
     return _emptyPage();
