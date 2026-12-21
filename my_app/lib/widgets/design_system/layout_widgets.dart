@@ -715,15 +715,25 @@ class AppEmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: circle,
-              height: circle,
-              decoration: BoxDecoration(
-                color: iconBackgroundColor ?? tint.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
+            // الشاشات الفاضية الكاملة: الرسمة تنرسم بالطبشورة مرة واحدة. الصغيرة داخل الأقسام تبقى ثابتة.
+            if (compact)
+              Container(
+                width: circle,
+                height: circle,
+                decoration: BoxDecoration(
+                  color: iconBackgroundColor ?? tint.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: iconSz, color: tint),
+              )
+            else
+              ChalkSketch(
+                icon: icon,
+                size: circle,
+                iconSize: iconSz,
+                color: tint,
+                background: iconBackgroundColor ?? tint.withValues(alpha: 0.1),
               ),
-              child: Icon(icon, size: iconSz, color: tint),
-            ),
             SizedBox(height: compact ? 12 : 20),
             Text(
               message,

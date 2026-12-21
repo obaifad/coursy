@@ -26,16 +26,16 @@ void main() {
   });
 
   Widget details() => Scaffold(
-        body: SizedBox(
-          height: 330,
-          width: double.infinity,
-          child: CoursePosterHero.destination(
-            courseId: course.id,
-            url: course.resolvedImageUrl,
-            child: const ColoredBox(key: ValueKey('cover'), color: Colors.purple),
-          ),
-        ),
-      );
+    body: SizedBox(
+      height: 330,
+      width: double.infinity,
+      child: CoursePosterHero.destination(
+        courseId: course.id,
+        url: course.resolvedImageUrl,
+        child: const ColoredBox(key: ValueKey('cover'), color: Colors.purple),
+      ),
+    ),
+  );
 
   Future<void> pumpList(WidgetTester tester, {bool reduceMotion = false}) async {
     await tester.pumpWidget(
