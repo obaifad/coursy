@@ -65,7 +65,7 @@ void main() {
     testWidgets('email step: errors and the loading button update', (tester) async {
       final c = await pump(tester);
 
-      c.errors['email'] = 'بريد غير صالح';
+      c.errors['login'] = 'بريد غير صالح';
       await tester.pump();
       expect(find.text('بريد غير صالح'), findsOneWidget);
 

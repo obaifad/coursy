@@ -149,6 +149,22 @@ bool? emailVerificationStatus(Map<String, dynamic>? user) {
   return v != null && v.toString().isNotEmpty && v.toString() != 'null';
 }
 
+/// `phone_verification_available` من `/student/me` (بجانب `user`، أو داخل `data`). غيابه = false.
+bool phoneVerificationAvailableIn(dynamic body) {
+  if (body is! Map) return false;
+  final direct = body['phone_verification_available'];
+  if (direct != null) return direct == true || direct == 1 || direct.toString() == 'true';
+  final data = body['data'];
+  return data is Map ? phoneVerificationAvailableIn(data) : false;
+}
+
+/// هل في المستخدم بريد؟ null إن لم يُرسل الخادم الحقل.
+bool? userHasEmail(Map<String, dynamic>? user) {
+  if (user == null || !user.containsKey('email')) return null;
+  final email = user['email']?.toString().trim() ?? '';
+  return email.isNotEmpty && email != 'null';
+}
+
 /// حقول المستخدم/الطالب من استجابة الملف الشخصي أو /student/me.
 Map<String, dynamic> extractProfileUserMap(dynamic body) {
   return mergeProfileUserData(body);
@@ -285,7 +301,10 @@ bool isDisplayableServerMessage(String? message) {
 String? errorCodeFromBody(dynamic body) {
   if (body is! Map) return null;
   final code = body['code'];
-  return code is String && code.isNotEmpty ? code : null;
+  if (code is String && code.isNotEmpty) return code;
+  // بعض المسارات ترسل الرمز في `error` (مثل `no_reset_channel`)؛ يُقبل فقط إن كان رمزاً لا جملة.
+  final error = body['error'];
+  return error is String && RegExp(r'^[a-z0-9_]+$').hasMatch(error) ? error : null;
 }
 
 Map<String, String> fieldErrorsFromBody(dynamic body) {

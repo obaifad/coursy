@@ -598,7 +598,9 @@ class AuthController extends GetxController {
   static String formatBirthDate(DateTime d) => EducationLevelUtils.formatApiDate(d);
 
   /// صيغة هاتف مرنة للدخول: الخادم يقبل 09… و+963… و00963… مع مسافات أو شرطات.
-  bool _looksLikePhone(String value) {
+  bool _looksLikePhone(String value) => looksLikePhone(value);
+
+  static bool looksLikePhone(String value) {
     final compact = value.replaceAll(RegExp(r'[\s\-()]'), '');
     return RegExp(r'^\+?\d{9,15}$').hasMatch(compact);
   }

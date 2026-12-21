@@ -19,6 +19,14 @@ class OtpSendResult {
   final String? debugCode;
 }
 
+/// رد «نسيت كلمة المرور»: [destination] البريد مخفياً (`d***@coursy.sy`)، أو null لحساب غير معروف.
+class PasswordResetSent {
+  const PasswordResetSent({this.message, this.destination});
+
+  final String? message;
+  final String? destination;
+}
+
 class AuthRepository extends GetxService {
   AuthRepository(this._client, this._tokenStorage);
 
@@ -82,11 +90,11 @@ class AuthRepository extends GetxService {
       if (debugCode != null && debugCode.isNotEmpty) {
         printOtpToTerminal(code: debugCode, phone: _tokenStorage.userPhone.value);
       }
+      int? seconds(String key) => map[key] is int ? map[key] as int : int.tryParse(map[key]?.toString() ?? '');
       return OtpSendResult(
         message: map['message']?.toString() ?? 'otp_sent_success'.tr,
-        expiresInSeconds: map['expires_in_seconds'] is int
-            ? map['expires_in_seconds'] as int
-            : int.tryParse(map['expires_in_seconds']?.toString() ?? ''),
+        expiresInSeconds: seconds('expires_in_seconds'),
+        resendAfterSeconds: seconds('resend_after_seconds'),
         debugCode: debugCode,
       );
     });
@@ -152,20 +160,33 @@ class AuthRepository extends GetxService {
       verifiedPhone: phoneVerificationStatus(user),
       studentId: studentId,
     );
+    if (userHasEmail(user) == false) {
+      await _tokenStorage.saveNoEmail();
+    } else if (userHasEmail(user) == true) {
+      _tokenStorage.hasEmail.value = true;
+    }
     _printTokenForDebug('auth', token);
   }
 
-  /// يرسل رمز إعادة تعيين كلمة المرور (6 أرقام) إلى البريد. يُرجع رسالة الخادم إن وُجدت.
-  Future<String?> requestPasswordReset(String email) {
-    return _client.handle(() => _client.post(ApiEndpoints.studentPasswordForgot, data: {'email': email}), (data) {
+  /// يرسل رمز إعادة تعيين كلمة المرور (6 أرقام). [login] رقم هاتف أو بريد؛ الرمز يصل دائماً إلى بريد
+  /// الحساب، والخادم يعيد عنوانه مخفياً (`destination`). حساب بلا بريد: 422 برمز `no_reset_channel`.
+  Future<PasswordResetSent> requestPasswordReset(String login) {
+    return _client.handle(() => _client.post(ApiEndpoints.studentPasswordForgot, data: {'login': login.trim()}), (
+      data,
+    ) {
       final body = normalizeApiBody(data);
-      return body is Map ? body['message']?.toString() : null;
+      if (body is! Map) return const PasswordResetSent();
+      final destination = body['destination']?.toString().trim() ?? '';
+      return PasswordResetSent(
+        message: body['message']?.toString(),
+        destination: destination.isEmpty || destination == 'null' ? null : destination,
+      );
     });
   }
 
-  /// يعيّن كلمة مرور جديدة بالرمز. الخادم يسجّل خروج الطالب من كل الأجهزة.
+  /// يعيّن كلمة مرور جديدة بالرمز ([login] نفس ما أُرسل به الرمز). الخادم يسجّل خروج الطالب من كل الأجهزة.
   Future<void> resetPassword({
-    required String email,
+    required String login,
     required String code,
     required String password,
     required String passwordConfirmation,
@@ -173,7 +194,12 @@ class AuthRepository extends GetxService {
     await _client.handle(
       () => _client.post(
         ApiEndpoints.studentPasswordReset,
-        data: {'email': email, 'code': code, 'password': password, 'password_confirmation': passwordConfirmation},
+        data: {
+          'login': login.trim(),
+          'code': code,
+          'password': password,
+          'password_confirmation': passwordConfirmation,
+        },
       ),
       (data) => data,
     );

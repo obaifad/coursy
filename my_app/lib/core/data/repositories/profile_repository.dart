@@ -39,6 +39,7 @@ class ProfileRepository extends GetxService {
     try {
       final result = await updateProfile(StudentProfilePayload(email: email.trim(), currentPassword: currentPassword));
       // البريد نفسه لا يغيّر شيئاً على الخادم، لذا نحفظ ما أرسله بدل افتراض «غير مؤكد».
+      _tokenStorage.hasEmail.value = true;
       await _tokenStorage.saveEmailVerified(emailVerificationStatus(extractUserMap(result) ?? result) ?? false);
       return null;
     } on ApiException catch (e) {
@@ -53,10 +54,13 @@ class ProfileRepository extends GetxService {
   /// `/student/me` (يحمل الملف الأكاديمي `student_profile`) + الكاش المحلي.
   /// (`GET /student/profile` غير موجود على الخادم — المسار للتعديل فقط — فكان كل تحميل يفشل بـ 405.)
   Future<Map<String, dynamic>> fetchFullStudentUser() async {
-    final meMap = await _client.handle(
-      () => _client.get(ApiEndpoints.studentMe),
-      (data) => extractObjectMap(normalizeApiBody(data)) ?? <String, dynamic>{},
-    );
+    var available = false;
+    final meMap = await _client.handle(() => _client.get(ApiEndpoints.studentMe), (data) {
+      final body = normalizeApiBody(data);
+      available = phoneVerificationAvailableIn(body);
+      return extractObjectMap(body) ?? <String, dynamic>{};
+    });
+    _tokenStorage.phoneVerificationAvailable.value = available;
 
     final studentId = extractStudentId(meMap) ?? extractStudentId(extractUserMap(meMap));
     if (studentId != null && studentId > 0) {
@@ -66,10 +70,7 @@ class ProfileRepository extends GetxService {
     if (phoneVerified != null) {
       await _tokenStorage.savePhoneVerified(phoneVerified);
     }
-    final emailVerified = emailVerificationStatus(extractUserMap(meMap) ?? meMap);
-    if (emailVerified != null) {
-      await _tokenStorage.saveEmailVerified(emailVerified);
-    }
+    await _saveEmailState(extractUserMap(meMap) ?? meMap);
 
     var user = mergeProfileUserData(meMap);
 
@@ -82,6 +83,18 @@ class ProfileRepository extends GetxService {
     }
 
     return user;
+  }
+
+  /// البريد اختياري: بلا بريد لا حالة تأكيد (فيظهر «أضف بريداً» لا «أكّد بريدك»).
+  Future<void> _saveEmailState(Map<String, dynamic> user) async {
+    final hasEmail = userHasEmail(user);
+    if (hasEmail == false) {
+      await _tokenStorage.saveNoEmail();
+      return;
+    }
+    if (hasEmail == true) _tokenStorage.hasEmail.value = true;
+    final emailVerified = emailVerificationStatus(user);
+    if (emailVerified != null) await _tokenStorage.saveEmailVerified(emailVerified);
   }
 
   /// يملأ الحقول الأكاديمية الناقصة من الكاش المحلي (مثلاً الاهتمامات بعد التسجيل).
@@ -180,14 +193,19 @@ class ProfileRepository extends GetxService {
       AppDebugLog.repo('Profile', payload.toJson().toString());
     }
     Map<String, dynamic> mapper(dynamic data) => extractObjectMap(normalizeApiBody(data)) ?? <String, dynamic>{};
+    Map<String, dynamic> result;
     try {
-      return await _client.handle(() => _client.patch(ApiEndpoints.studentProfile, data: payload.toJson()), mapper);
+      result = await _client.handle(() => _client.patch(ApiEndpoints.studentProfile, data: payload.toJson()), mapper);
     } on ApiException catch (e) {
       // POST فقط إن كان الخادم لا يدعم PATCH على هذا المسار. أخطاء التحقق (422) تُعرض كما هي.
       // (أُزيلت محاولة ثالثة كانت ترسل الاسم والهاتف وتاريخ الميلاد داخل رابط الطلب.)
       if (e.statusCode != 404 && e.statusCode != 405) rethrow;
-      return _client.handle(() => _client.post(ApiEndpoints.studentProfile, data: payload.toJson()), mapper);
+      result = await _client.handle(() => _client.post(ApiEndpoints.studentProfile, data: payload.toJson()), mapper);
     }
+    // تغيير الرقم يعيد `phone_verified_at` إلى null على الخادم.
+    final phoneVerified = phoneVerificationStatus(extractUserMap(result) ?? result);
+    if (phoneVerified != null) await _tokenStorage.savePhoneVerified(phoneVerified);
+    return result;
   }
 
   Future<void> syncNameFromUser(Map<String, dynamic> user) async {
