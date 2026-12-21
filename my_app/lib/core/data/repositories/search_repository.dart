@@ -95,12 +95,15 @@ class SearchRepository extends GetxService {
     int? instituteId,
     bool? featured,
     bool? verified,
+    int? page,
     CancelToken? cancelToken,
   }) async {
     final cappedLimit = limit.clamp(1, 50);
     final params = <String, dynamic>{
       'q': query,
       'limit': cappedLimit,
+      // مع `page` يرسل الخادم `meta.<type>.has_more`؛ بدونه الرد كما كان (النسخ القديمة).
+      if (page != null) 'page': page < 1 ? 1 : page,
       if (scope.apiParam != null) 'type': scope.apiParam,
       if (categoryId != null) 'category_id': categoryId,
       if (cityId != null) 'city_id': cityId,
@@ -127,6 +130,7 @@ class SearchRepository extends GetxService {
             : const <Map<String, dynamic>>[];
 
         final totals = coerceMap(map['totals']);
+        final meta = coerceMap(map['meta']);
         return SearchResult(
           courses: courseMaps.map(CourseModel.fromJson).toList(),
           institutes: instituteMaps.map(InstituteModel.fromJson).toList(),
@@ -134,6 +138,9 @@ class SearchRepository extends GetxService {
           coursesTotal: _total(totals, 'courses'),
           institutesTotal: _total(totals, 'institutes'),
           instructorsTotal: _total(totals, 'instructors'),
+          coursesHasMore: _hasMore(meta, 'courses'),
+          institutesHasMore: _hasMore(meta, 'institutes'),
+          instructorsHasMore: _hasMore(meta, 'instructors'),
         );
       },
     );
@@ -146,6 +153,13 @@ class SearchRepository extends GetxService {
     final value = totals?[key];
     if (value is int) return value;
     return int.tryParse(value?.toString() ?? '');
+  }
+
+  /// `meta.<type>.has_more`؛ null إن لم يُرسل (طلب بلا `page` أو خادم أقدم).
+  static bool? _hasMore(Map<String, dynamic>? meta, String key) {
+    final value = coerceMap(meta?[key])?['has_more'];
+    if (value == null) return null;
+    return value == true || value == 1 || value.toString() == 'true';
   }
 
   List<Map<String, dynamic>> _extractInstituteMaps(Map<String, dynamic> map) {
@@ -184,6 +198,9 @@ class SearchRepository extends GetxService {
       coursesTotal: result.coursesTotal,
       institutesTotal: result.institutesTotal,
       instructorsTotal: result.instructorsTotal,
+      coursesHasMore: result.coursesHasMore,
+      institutesHasMore: result.institutesHasMore,
+      instructorsHasMore: result.instructorsHasMore,
     );
   }
 
@@ -214,7 +231,15 @@ class SearchResult {
     this.coursesTotal,
     this.institutesTotal,
     this.instructorsTotal,
+    this.coursesHasMore,
+    this.institutesHasMore,
+    this.instructorsHasMore,
   });
+
+  /// هل بعد هذه الصفحة المزيد (`meta`)؛ null = لم يُرسل.
+  final bool? coursesHasMore;
+  final bool? institutesHasMore;
+  final bool? instructorsHasMore;
 
   final List<CourseModel> courses;
   final List<InstituteModel> institutes;

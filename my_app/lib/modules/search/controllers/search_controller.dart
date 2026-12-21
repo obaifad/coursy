@@ -74,6 +74,15 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   /// (يُعاد فقط حين يتغيّر النص أو الفلاتر — لا عند التنقل بين التبويبات). غياب المفتاح = غير معروف.
   final scopeCounts = <SearchScope, int>{}.obs;
 
+  /// تحميل المزيد تلقائياً عند النزول لآخر القائمة — في تبويب نوع واحد فقط («الكل» لمحة سريعة).
+  final hasMore = false.obs;
+  final isLoadingMore = false.obs;
+  final loadMoreFailed = false.obs;
+  int _page = 1;
+
+  /// يزيد مع كل بحث جديد: صفحة لاحقة من بحث سابق لا تُضاف للنتائج.
+  int _searchGeneration = 0;
+
   /// عدد النتائج لو طُبّقت مسودة ورقة الفلاتر (null = غير معروف بعد).
   final previewCount = RxnInt();
   final isPreviewing = false.obs;
@@ -164,6 +173,8 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
       // جلسة جديدة تُبطل بحثاً سابقاً ما زال جارياً — كانت نتائجه تعود بعد مسح الحقل.
       beginLoad();
       _searchCancel = _renew(_searchCancel);
+      _searchGeneration++;
+      _resetPaging();
       _clearResults();
       errorMessage.value = null;
       isSearching.value = false;
@@ -179,6 +190,8 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
 
     final session = beginLoad();
     final cancel = _searchCancel = _renew(_searchCancel);
+    _searchGeneration++;
+    _resetPaging();
     final scope = selectedScope.value;
     final filters = appliedFilters;
     final countsKey = _keyFor(text, filters);
@@ -187,7 +200,14 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     final needsCounts = scope != SearchScope.all && keyChanged;
 
     try {
-      final scopedFuture = _search(text, scope, filters, cancelToken: cancel);
+      // تبويب نوع واحد: الصفحة الأولى بـ `page=1` كي يرسل الخادم `has_more`.
+      final scopedFuture = _search(
+        text,
+        scope,
+        filters,
+        cancelToken: cancel,
+        page: scope == SearchScope.all ? null : 1,
+      );
       final countsFuture = needsCounts
           ? _search(
               text,
@@ -208,6 +228,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
         totalInstructors.value = result.totalInstructors;
         _updateScopeCounts(scope, result, all: all, keyChanged: keyChanged);
         _countsKey = countsKey;
+        hasMore.value = _hasMoreIn(result, scope);
       });
     } on ApiCancelledException {
       return;
@@ -221,11 +242,80 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     }
   }
 
-  Future<SearchResult> _search(String text, SearchScope scope, SearchFilters filters, {CancelToken? cancelToken}) {
+  /// الصفحة التالية لتبويب النوع الحالي، بنفس النص والفلاتر والحد. صفحة واحدة في كل مرة
+  /// (الاستضافة تحدّ الاتصالات بقاعدة البيانات)، وتُتجاهل العناصر المكررة إن انزاحت القائمة.
+  Future<void> loadMore() async {
+    final scope = selectedScope.value;
+    if (scope == SearchScope.all || !hasMore.value || isLoadingMore.value || isSearching.value) return;
+    final generation = _searchGeneration;
+    final cancel = _searchCancel;
+    final text = queryText.value.trim();
+    final filters = appliedFilters;
+    final page = _page + 1;
+    isLoadingMore.value = true;
+    loadMoreFailed.value = false;
+    try {
+      final result = await _search(text, scope, filters, cancelToken: cancel, page: page);
+      if (generation != _searchGeneration) return;
+      _page = page;
+      switch (scope) {
+        case SearchScope.courses:
+          _appendNew(courses, result.courses, (c) => c.id);
+        case SearchScope.institutes:
+          _appendNew(institutes, result.institutes, (i) => i.id);
+        case SearchScope.instructors:
+          _appendNew(instructors, result.instructors, (i) => i.id);
+        case SearchScope.all:
+          break;
+      }
+      hasMore.value = _hasMoreIn(result, scope);
+    } on ApiCancelledException {
+      return;
+    } catch (_) {
+      if (generation == _searchGeneration) loadMoreFailed.value = true;
+    } finally {
+      if (generation == _searchGeneration) isLoadingMore.value = false;
+    }
+  }
+
+  static void _appendNew<T>(RxList<T> list, List<T> page, Object Function(T) id) {
+    final seen = list.map(id).toSet();
+    list.addAll(page.where((item) => seen.add(id(item))));
+  }
+
+  /// `has_more` من الخادم؛ إن لم يُرسله فلا تحميل إضافي (خادم أقدم).
+  static bool _hasMoreIn(SearchResult result, SearchScope scope) {
+    switch (scope) {
+      case SearchScope.courses:
+        return result.coursesHasMore ?? false;
+      case SearchScope.institutes:
+        return result.institutesHasMore ?? false;
+      case SearchScope.instructors:
+        return result.instructorsHasMore ?? false;
+      case SearchScope.all:
+        return false;
+    }
+  }
+
+  void _resetPaging() {
+    _page = 1;
+    hasMore.value = false;
+    isLoadingMore.value = false;
+    loadMoreFailed.value = false;
+  }
+
+  Future<SearchResult> _search(
+    String text,
+    SearchScope scope,
+    SearchFilters filters, {
+    CancelToken? cancelToken,
+    int? page,
+  }) {
     return _searchRepository.search(
       query: text,
       scope: scope,
       limit: _limit,
+      page: page,
       categoryId: filters.categoryId,
       cityId: filters.cityId,
       level: filters.level,

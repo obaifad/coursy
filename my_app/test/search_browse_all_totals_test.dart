@@ -37,6 +37,7 @@ class _ServerLikeSearch extends SearchRepository {
     int? instituteId,
     bool? featured,
     bool? verified,
+    int? page,
     CancelToken? cancelToken,
   }) async {
     calls.add((query: query, scope: scope, studyType: studyType));

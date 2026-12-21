@@ -35,6 +35,7 @@ class _RecordingSearch extends SearchRepository {
     int? instituteId,
     bool? featured,
     bool? verified,
+    int? page,
     CancelToken? cancelToken,
   }) async {
     calls.add((query: query, scope: scope, level: level, cityId: cityId));
