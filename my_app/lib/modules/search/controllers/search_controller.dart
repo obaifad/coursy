@@ -67,6 +67,9 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   final totalInstructors = 0.obs;
   final queryText = ''.obs;
 
+  /// «عرض النتائج» بلا نص ولا فلاتر: تصفّح كل شيء (دورات ومعاهد ومدرّسين). يُلغى عند الكتابة أو مسح الفلاتر.
+  final browsingAll = false.obs;
+
   /// عدد النتائج لكل تبويب نطاق في آخر بحث. تبويب النطاق الحالي من نتيجته، والباقي من طلب «الكل» موازٍ
   /// (يُعاد فقط حين يتغيّر النص أو الفلاتر — لا عند التنقل بين التبويبات). غياب المفتاح = غير معروف.
   final scopeCounts = <SearchScope, int>{}.obs;
@@ -111,7 +114,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   bool get hasAnyResults => courses.isNotEmpty || institutes.isNotEmpty || instructors.isNotEmpty;
 
   /// هناك ما يُبحث عنه: نص أو فلتر — وإلا تعرض الشاشة آخر عمليات البحث.
-  bool get hasQuery => queryText.value.trim().isNotEmpty || hasActiveFilters;
+  bool get hasQuery => queryText.value.trim().isNotEmpty || hasActiveFilters || browsingAll.value;
 
   @override
   void onInit() {
@@ -146,6 +149,9 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   }
 
   void _onQueryChanged() {
+    // المستمع يُستدعى أيضاً عند تغيّر المؤشر/التحديد فقط: لا بحث جديد إن لم يتغيّر النص.
+    if (queryController.text == queryText.value) return;
+    browsingAll.value = false;
     queryText.value = queryController.text;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 360), () => runSearch(resetPage: true, saveRecent: false));
@@ -154,7 +160,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   Future<void> runSearch({bool resetPage = true, bool saveRecent = true, String? overrideQuery}) async {
     final text = (overrideQuery ?? queryController.text).trim();
 
-    if (text.isEmpty && !hasActiveFilters) {
+    if (text.isEmpty && !hasActiveFilters && !browsingAll.value) {
       // جلسة جديدة تُبطل بحثاً سابقاً ما زال جارياً — كانت نتائجه تعود بعد مسح الحقل.
       beginLoad();
       _searchCancel = _renew(_searchCancel);
@@ -183,7 +189,12 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     try {
       final scopedFuture = _search(text, scope, filters, cancelToken: cancel);
       final countsFuture = needsCounts
-          ? _search(text, SearchScope.all, filters, cancelToken: cancel).then<SearchResult?>((r) => r, onError: (Object _) => null)
+          ? _search(
+              text,
+              SearchScope.all,
+              filters,
+              cancelToken: cancel,
+            ).then<SearchResult?>((r) => r, onError: (Object _) => null)
           : Future<SearchResult?>.value();
       final result = await scopedFuture;
       final all = await countsFuture;
@@ -295,6 +306,8 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     selectedCategoryId.value = categoryId;
     selectedLevel.value = level ?? '';
     selectedStudyType.value = studyType ?? '';
+    // كل الفلاتر «الكل» والنص فارغ: المستخدم طلب رؤية كل النتائج.
+    browsingAll.value = queryController.text.trim().isEmpty && !hasActiveFilters;
     runSearch(resetPage: true, saveRecent: queryController.text.trim().isNotEmpty);
   }
 
@@ -303,6 +316,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     selectedCategoryId.value = null;
     selectedLevel.value = '';
     selectedStudyType.value = '';
+    browsingAll.value = false;
     runSearch(resetPage: true, saveRecent: false);
   }
 
@@ -325,10 +339,7 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   void previewFilters(SearchFilters draft) {
     _previewDebounce?.cancel();
     final text = queryController.text.trim();
-    if (text.isEmpty && draft.isEmpty) {
-      _resetPreview();
-      return;
-    }
+    // بلا نص ولا فلاتر يُسأل الخادم أيضاً: «عرض N نتيجة» = كل ما في المنصة (كان الزر بلا عدد).
     // المسودة = المطبّق: العدد معروف من آخر بحث، بلا طلب جديد.
     final known = draft == appliedFilters && !isSearching.value ? countFor(selectedScope.value) : null;
     if (known != null) {

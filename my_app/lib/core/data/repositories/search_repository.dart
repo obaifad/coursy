@@ -111,27 +111,41 @@ class SearchRepository extends GetxService {
       if (verified == true) 'verified': 1,
     };
 
-    final result = await _client.handle(() => _client.get(ApiEndpoints.search, query: params, cancelToken: cancelToken), (data) {
-      final normalized = normalizeApiBody(data);
-      if (normalized is! Map<String, dynamic>) {
-        return SearchResult();
-      }
-      final map = extractObjectMap(normalized) ?? normalized;
+    final result = await _client.handle(
+      () => _client.get(ApiEndpoints.search, query: params, cancelToken: cancelToken),
+      (data) {
+        final normalized = normalizeApiBody(data);
+        if (normalized is! Map<String, dynamic>) {
+          return SearchResult();
+        }
+        final map = extractObjectMap(normalized) ?? normalized;
 
-      final courseMaps = map.containsKey('courses') ? extractListMap(map['courses']) : const <Map<String, dynamic>>[];
-      final instituteMaps = _extractInstituteMaps(map);
-      final instructorMaps = map.containsKey('instructors')
-          ? extractListMap(map['instructors'])
-          : const <Map<String, dynamic>>[];
+        final courseMaps = map.containsKey('courses') ? extractListMap(map['courses']) : const <Map<String, dynamic>>[];
+        final instituteMaps = _extractInstituteMaps(map);
+        final instructorMaps = map.containsKey('instructors')
+            ? extractListMap(map['instructors'])
+            : const <Map<String, dynamic>>[];
 
-      return SearchResult(
-        courses: courseMaps.map(CourseModel.fromJson).toList(),
-        institutes: instituteMaps.map(InstituteModel.fromJson).toList(),
-        instructors: instructorMaps.map(InstructorModel.fromJson).toList(),
-      );
-    });
+        final totals = coerceMap(map['totals']);
+        return SearchResult(
+          courses: courseMaps.map(CourseModel.fromJson).toList(),
+          institutes: instituteMaps.map(InstituteModel.fromJson).toList(),
+          instructors: instructorMaps.map(InstructorModel.fromJson).toList(),
+          coursesTotal: _total(totals, 'courses'),
+          institutesTotal: _total(totals, 'institutes'),
+          instructorsTotal: _total(totals, 'instructors'),
+        );
+      },
+    );
 
     return _enrichSearchResult(result);
+  }
+
+  /// العدد الكلي من `totals` (القوائم مقصوصة بـ `limit`)؛ null إن لم يرسله الخادم.
+  static int? _total(Map<String, dynamic>? totals, String key) {
+    final value = totals?[key];
+    if (value is int) return value;
+    return int.tryParse(value?.toString() ?? '');
   }
 
   List<Map<String, dynamic>> _extractInstituteMaps(Map<String, dynamic> map) {
@@ -163,7 +177,14 @@ class SearchRepository extends GetxService {
         ? result.institutes
         : await _enrichInstitutes(result.institutes, searchCourses: result.courses);
 
-    return SearchResult(courses: courses, institutes: institutes, instructors: result.instructors);
+    return SearchResult(
+      courses: courses,
+      institutes: institutes,
+      instructors: result.instructors,
+      coursesTotal: result.coursesTotal,
+      institutesTotal: result.institutesTotal,
+      instructorsTotal: result.instructorsTotal,
+    );
   }
 
   /// استكمال عدد الدورات/التقييم/اللوغو من كاش قائمة المعاهد (بدون طلبات إضافية).
@@ -186,15 +207,30 @@ class SearchRepository extends GetxService {
 }
 
 class SearchResult {
-  SearchResult({this.courses = const [], this.institutes = const [], this.instructors = const []});
+  SearchResult({
+    this.courses = const [],
+    this.institutes = const [],
+    this.instructors = const [],
+    this.coursesTotal,
+    this.institutesTotal,
+    this.instructorsTotal,
+  });
 
   final List<CourseModel> courses;
   final List<InstituteModel> institutes;
   final List<InstructorModel> instructors;
 
-  int get totalCourses => courses.length;
-  int get totalInstitutes => institutes.length;
-  int get totalInstructors => instructors.length;
+  /// الأعداد الكلية من `totals` في رد الخادم (null = لم تُرسل).
+  final int? coursesTotal;
+  final int? institutesTotal;
+  final int? instructorsTotal;
+
+  /// العدد الحقيقي: `totals` من الخادم، وإلا عدد العناصر المستلمة (مقصوص بـ `limit`).
+  int get totalCourses => _atLeast(coursesTotal, courses.length);
+  int get totalInstitutes => _atLeast(institutesTotal, institutes.length);
+  int get totalInstructors => _atLeast(instructorsTotal, instructors.length);
+
+  static int _atLeast(int? total, int received) => total == null || total < received ? received : total;
 
   bool get isEmpty => courses.isEmpty && institutes.isEmpty && instructors.isEmpty;
   bool get isNotEmpty => !isEmpty;
