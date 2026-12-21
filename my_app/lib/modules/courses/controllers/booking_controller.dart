@@ -14,6 +14,7 @@ import '../../../core/session/session_refresh.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/utils/course_registration_guard.dart';
 import '../../../routes/app_routes.dart';
+import '../../../widgets/motion/booking_stamp_dialog.dart';
 import '../../../widgets/registration_closed_dialog.dart';
 import '../../../core/utils/app_toast.dart';
 
@@ -56,7 +57,8 @@ class BookingController extends GetxController {
       if (Get.isRegistered<EnrollmentStatusCoordinator>()) {
         Get.find<EnrollmentStatusCoordinator>().markPending(enrollment);
       }
-      AppToast.show('booking_success_title'.tr, 'booking_success_msg'.tr, kind: ToastKind.success);
+      // تذكرة بختم «تم الحجز» (أو التنبيه العلوي مع «تقليل الحركة»)، ثم يكمل الانتقال كما كان.
+      await BookingStampDialog.show(course);
       // التحديث في الخلفية: «دوراتي» تُحدَّث وهي ظاهرة بدل انتظار إعادة تحميل كل الشاشات قبل الانتقال.
       unawaited(SessionRefresh.afterEnrollment(courseId: course.id).catchError((Object _) {}));
       if (Get.isRegistered<EnrollmentSyncService>()) {
