@@ -413,9 +413,8 @@ class AuthController extends GetxController {
           errors['lastName'] = 'enter_last_name'.tr;
         }
         final email = emailController.text.trim();
-        if (email.isEmpty) {
-          errors['email'] = 'enter_valid_email'.tr;
-        } else if (!_isValidEmail(email)) {
+        // البريد اختياري؛ إن كُتب يجب أن يكون صحيحاً.
+        if (email.isNotEmpty && !_isValidEmail(email)) {
           errors['email'] = 'enter_valid_email'.tr;
         }
         final phone = phoneController.text.trim();

@@ -140,6 +140,11 @@ bool? phoneVerificationStatus(Map<String, dynamic>? user) {
 /// حالة تأكيد البريد (`email_verified_at`) بنفس منطق الهاتف: null إن لم يُرسل الخادم الحقل.
 bool? emailVerificationStatus(Map<String, dynamic>? user) {
   if (user == null || !user.containsKey('email_verified_at')) return null;
+  // حساب بلا بريد (البريد اختياري عند التسجيل): لا شيء يُؤكَّد، فلا نعرض «أكّد بريدك».
+  if (user.containsKey('email')) {
+    final email = user['email']?.toString().trim() ?? '';
+    if (email.isEmpty || email == 'null') return null;
+  }
   final v = user['email_verified_at'];
   return v != null && v.toString().isNotEmpty && v.toString() != 'null';
 }
