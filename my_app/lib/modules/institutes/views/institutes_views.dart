@@ -36,7 +36,7 @@ class InstitutesView extends GetView<InstitutesController> {
       final selectedCityId = controller.selectedCityId.value;
       final hPad = AppLayout.readableInset(context);
       return RefreshIndicator(
-        onRefresh: controller.loadInstitutes,
+        onRefresh: controller.refreshAll,
         edgeOffset: MediaQuery.paddingOf(context).top + AppBrandSliverAppBar.toolbarHeight,
         child: CustomScrollView(
           key: const PageStorageKey('institutes_tab'),

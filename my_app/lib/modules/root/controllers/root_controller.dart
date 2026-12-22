@@ -7,6 +7,8 @@ import '../../../core/navigation/home_scroll_reset.dart';
 import '../../../core/services/enrollment_sync_service.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../routes/app_routes.dart';
+import '../../courses/controllers/courses_controller.dart';
+import '../../institutes/controllers/institutes_controller.dart';
 import '../../profile/controllers/my_courses_controller.dart';
 
 class RootController extends GetxController {
@@ -28,7 +30,18 @@ class RootController extends GetxController {
     refreshTabData(index, scrollHomeToTop: alreadyHere);
   }
 
+  /// شريط فلاتر الدورات أو المعاهد لم يصل (فشل جلبه): يُطلب من جديد عند العودة للتبويب أو للتطبيق.
+  void ensureTabFilters(int index) {
+    if (index == 0 && Get.isRegistered<CoursesController>()) {
+      unawaited(Get.find<CoursesController>().ensureCategories());
+    }
+    if (index == 1 && Get.isRegistered<InstitutesController>()) {
+      unawaited(Get.find<InstitutesController>().ensureCities());
+    }
+  }
+
   void refreshTabData(int index, {bool scrollHomeToTop = true}) {
+    ensureTabFilters(index);
     if (index == 2) {
       HomeScrollReset.notifyIfHomeVisible(scrollToTop: scrollHomeToTop);
     }

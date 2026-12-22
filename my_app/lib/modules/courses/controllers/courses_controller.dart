@@ -36,14 +36,16 @@ class CoursesController extends GetxController with LatestLoadGuard, InitialLoad
   void onInit() {
     super.onInit();
     scrollController.addListener(_onScrollNearEnd);
-    _loadCategories();
     _hydrateFromDisk();
+    _loadCategories();
     loadCourses();
   }
 
-  /// بعد إعادة فتح التطبيق: آخر صفحة أولى محفوظة على القرص ([ApiDiskCache]) تُرسم فوراً بلا هيكل، والشبكة
+  /// بعد إعادة فتح التطبيق: التصنيفات وآخر صفحة أولى محفوظة على القرص ([ApiDiskCache]) تُرسم فوراً بلا هيكل، والشبكة
   /// تحدّثها بصمت.
   void _hydrateFromDisk() {
+    final savedCategories = _categoryRepository.cachedCategories();
+    if (savedCategories != null && savedCategories.isNotEmpty) categories.assignAll(savedCategories);
     final cached = _repository.cachedCoursesPage(page: 1, perPage: _perPage, query: _query());
     if (cached == null || cached.items.isEmpty) return;
     courses.assignAll(cached.items);
@@ -74,17 +76,29 @@ class CoursesController extends GetxController with LatestLoadGuard, InitialLoad
     loadMoreCourses();
   }
 
+  /// فشل الجلب يُبقي التصنيفات الظاهرة: كان يفرّغها فيختفي شريط التصنيفات كله حتى إعادة فتح التطبيق.
   Future<void> _loadCategories() async {
     final session = beginLoad('categories');
+    _categoriesLoading = true;
     try {
       final fresh = await _categoryRepository.fetchCategories();
       applyIfCurrent(session, () => categories.assignAll(fresh));
-    } on ApiCancelledException {
-      return;
     } catch (_) {
-      if (shouldApply(session)) categories.clear();
+      // تُعاد المحاولة بالسحب للتحديث أو عند العودة للتبويب ([ensureCategories]).
+    } finally {
+      finishLoad(session, () => _categoriesLoading = false);
     }
   }
+
+  bool _categoriesLoading = false;
+
+  /// العودة للتبويب أو للتطبيق: إن لم تصل التصنيفات بعد تُطلب من جديد (لا طلب إن كانت ظاهرة أو قيد الجلب).
+  Future<void> ensureCategories() async {
+    if (categories.isEmpty && !_categoriesLoading) await _loadCategories();
+  }
+
+  /// السحب للتحديث: الدورات والتصنيفات معاً.
+  Future<void> refreshAll() => Future.wait<void>([loadCourses(), _loadCategories()]);
 
   Future<void> reloadLocalizedData() async {
     await _loadCategories();
