@@ -25,16 +25,42 @@ Future<bool> showChangeEmailSheet(
   return saved == true;
 }
 
+/// نفس الورقة لرقم الهاتف (الرقم الجديد + كلمة المرور الحالية). true إن حُفظ الرقم.
+Future<bool> showChangePhoneSheet(
+  BuildContext context, {
+  required String initialPhone,
+  required ChangeEmailSubmit onSubmit,
+}) async {
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.card,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (_) =>
+        ChangeEmailSheet(initialEmail: initialPhone, onSubmit: onSubmit, title: 'change_number'.tr, isPhone: true),
+  );
+  return saved == true;
+}
+
 /// الورقة تملك حقولها وتتخلّص منها في dispose — أي بعد انتهاء حركة الإغلاق. (التخلّص منها فور عودة
 /// showModalBottomSheet كان يرمي «TextEditingController was used after being disposed» أثناء الإغلاق.)
 class ChangeEmailSheet extends StatefulWidget {
-  const ChangeEmailSheet({super.key, required this.initialEmail, required this.onSubmit, this.title});
+  const ChangeEmailSheet({
+    super.key,
+    required this.initialEmail,
+    required this.onSubmit,
+    this.title,
+    this.isPhone = false,
+  });
 
   final String initialEmail;
   final ChangeEmailSubmit onSubmit;
 
   /// عنوان بديل (مثل «إضافة بريد إلكتروني» لحساب بلا بريد).
   final String? title;
+
+  /// الحقل رقم هاتف بدل البريد، وأخطاؤه تحت المفتاح `phone`.
+  final bool isPhone;
 
   @override
   State<ChangeEmailSheet> createState() => _ChangeEmailSheetState();
@@ -91,7 +117,7 @@ class _ChangeEmailSheetState extends State<ChangeEmailSheet> {
           ),
           const SizedBox(height: 6),
           Text(
-            'edit_email_hint'.tr,
+            (widget.isPhone ? 'change_number_hint' : 'edit_email_hint').tr,
             style: AppFonts.tajawal(fontSize: AppTextSize.sm, color: AppColors.textSecondary, height: 1.4),
           ),
           const SizedBox(height: 14),
@@ -99,14 +125,14 @@ class _ChangeEmailSheetState extends State<ChangeEmailSheet> {
             controller: _email,
             autofocus: true,
             enabled: !_saving,
-            keyboardType: TextInputType.emailAddress,
+            keyboardType: widget.isPhone ? TextInputType.phone : TextInputType.emailAddress,
             textDirection: TextDirection.ltr,
             textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.email],
+            autofillHints: [widget.isPhone ? AutofillHints.telephoneNumber : AutofillHints.email],
             decoration: InputDecoration(
-              labelText: 'email'.tr,
-              errorText: _errors['email'],
-              prefixIcon: const Icon(Icons.alternate_email_rounded),
+              labelText: (widget.isPhone ? 'phone' : 'email').tr,
+              errorText: _errors[widget.isPhone ? 'phone' : 'email'],
+              prefixIcon: Icon(widget.isPhone ? Icons.phone_android_rounded : Icons.alternate_email_rounded),
             ),
           ),
           const SizedBox(height: 12),

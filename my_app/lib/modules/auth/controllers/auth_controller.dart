@@ -85,6 +85,12 @@ class AuthController extends GetxController {
   final registerStep1Validated = false.obs;
   final registerStep0Validated = false.obs;
 
+  /// نص مكتوب في حقل تاريخ الميلاد لا يُقرأ كتاريخ صحيح (الحقل يعيد null فلا يُعرف من [birthDate]).
+  bool birthDateInvalid = false;
+
+  /// وصلت الجامعات والاختصاصات من الخادم (ولو فارغة) — لا فشل ولا تحميل جارٍ.
+  bool _referencesLoaded = false;
+
   int _citiesLoadId = 0;
   int _referencesLoadId = 0;
   int _categoriesLoadId = 0;
@@ -97,18 +103,36 @@ class AuthController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    registerPasswordController.addListener(_validatePasswordFieldsLive);
-    confirmPasswordController.addListener(_validatePasswordFieldsLive);
-    emailController.addListener(_onRegisterIdentityChanged);
-    phoneController.addListener(_onRegisterIdentityChanged);
+    _onEdited(firstNameController, () => clearRegisterFieldError('firstName'));
+    _onEdited(lastNameController, () => clearRegisterFieldError('lastName'));
+    _onEdited(emailController, () {
+      registerStep0Validated.value = false;
+      clearRegisterFieldError('email');
+    });
+    _onEdited(phoneController, () {
+      registerStep0Validated.value = false;
+      clearRegisterFieldError('phone');
+    });
+    _onEdited(registerPasswordController, () {
+      registerStep1Validated.value = false;
+      clearRegisterFieldError('password');
+      // «غير متطابق» قد يزول بتعديل كلمة المرور نفسها؛ «أكد كلمة المرور» يبقى حتى يُكتب التأكيد.
+      if (confirmPasswordController.text.isNotEmpty) clearRegisterFieldError('confirmPassword');
+    });
+    _onEdited(confirmPasswordController, () {
+      registerStep1Validated.value = false;
+      clearRegisterFieldError('confirmPassword');
+    });
   }
 
-  void _onRegisterIdentityChanged() {
-    registerStep0Validated.value = false;
-    if (registerStep.value != 0) return;
-    registerFieldErrors.remove('email');
-    registerFieldErrors.remove('phone');
-    registerFieldErrors.refresh();
+  /// [onEdited] عند تغيّر النص فقط: مستمع الحقل يُستدعى أيضاً لمجرد لمسه أو تحريك المؤشر.
+  void _onEdited(TextEditingController field, VoidCallback onEdited) {
+    var last = field.text;
+    field.addListener(() {
+      if (field.text == last) return;
+      last = field.text;
+      onEdited();
+    });
   }
 
   /// تحميل قوائم التسجيل عند فتح الشاشة فقط — لا يُستدعى عند الدخول.
@@ -146,6 +170,7 @@ class AuthController extends GetxController {
     final localeGen = _localeGuard.capture();
     referencesLoading.value = true;
     referencesError.value = null;
+    _referencesLoaded = false;
     try {
       final results = await Future.wait([
         _referenceRepository.fetchUniversities(),
@@ -154,6 +179,7 @@ class AuthController extends GetxController {
       if (_loadStillCurrent(loadId, _referencesLoadId, localeGen)) {
         universities.assignAll(results[0]);
         specializations.assignAll(results[1]);
+        _referencesLoaded = true;
       }
     } on ApiCancelledException {
       return;
@@ -205,11 +231,42 @@ class AuthController extends GetxController {
     await Future.wait([loadCities(force: true), loadReferences(force: true), loadCategories(force: true)]);
   }
 
+  void setCity(int? id) {
+    selectedCityId.value = id;
+    clearRegisterFieldError('city');
+  }
+
+  void setGender(String? gender) {
+    selectedGender.value = gender;
+    clearRegisterFieldError('gender');
+  }
+
+  void setBirthDate(DateTime? date) {
+    birthDate.value = date;
+    clearRegisterFieldError('birthDate');
+  }
+
+  void setUniversity(int? id) {
+    selectedUniversityId.value = id;
+    clearRegisterFieldError('university');
+  }
+
+  void setSpecialization(int? id) {
+    selectedSpecializationId.value = id;
+    clearRegisterFieldError('specialization');
+  }
+
+  void setAcceptedTerms(bool accepted) {
+    acceptedTerms.value = accepted;
+    clearRegisterFieldError('terms');
+  }
+
   void setEducationLevel(String? level) {
     selectedEducationLevel.value = EducationLevelUtils.normalize(level);
+    clearRegisterFieldError('educationLevel');
     if (!EducationLevelUtils.requiresUniversityFields(selectedEducationLevel.value)) {
-      selectedUniversityId.value = null;
-      selectedSpecializationId.value = null;
+      setUniversity(null);
+      setSpecialization(null);
     }
   }
 
@@ -217,6 +274,7 @@ class AuthController extends GetxController {
 
   void setCategoryIds(List<int> ids) {
     selectedCategoryIds.assignAll(ids.where((id) => id > 0).toSet().toList());
+    clearRegisterFieldError('interests');
   }
 
   void toggleCategoryId(int id) {
@@ -264,7 +322,9 @@ class AuthController extends GetxController {
         await Get.find<ProfileRepository>().fetchMe();
       } catch (_) {}
     }
-    await SessionRefresh.onLoginSuccess();
+    // حساب ينتظر رمز التحقق: المزامنة بعد نجاح الرمز (AccountVerificationController). فشلها هنا كان سيُبقي
+    // المستخدم في نموذج التسجيل وحسابه أُنشئ فعلاً.
+    if (!AppNavigation.verificationPending) await SessionRefresh.onLoginSuccess();
     // المتحكّم يبقى بعد الدخول — لا نُبقي كلمات المرور في الذاكرة.
     passwordController.clear();
     registerPasswordController.clear();
@@ -275,7 +335,7 @@ class AuthController extends GetxController {
   /// أول تسجيل دخول بعد إنشاء حساب لم يُسجَّل دخوله تلقائياً: تُعرض شاشة تأكيد البريد مرة واحدة
   /// (مع «تخطي الآن») إن كان البريد ما زال غير مؤكد.
   Future<void> _openPendingEmailVerification(String loginId) async {
-    if (!AppFlags.emailVerificationEnabled) return;
+    if (!AppFlags.emailVerificationEnabled || AppNavigation.verificationPending) return;
     if (!await EmailVerificationPrompt.takeFor(loginId)) return;
     if (!Get.isRegistered<TokenStorage>() || Get.find<TokenStorage>().emailVerified.value != false) return;
     unawaited(Get.toNamed(AppRoutes.emailVerification, arguments: {'email': loginId, 'fromRegister': true}));
@@ -287,6 +347,7 @@ class AuthController extends GetxController {
   }
 
   Future<void> nextRegisterStep() async {
+    if (isAdvancingStep.value) return;
     registerStepError.value = null;
 
     final step = registerStep.value;
@@ -295,9 +356,14 @@ class AuthController extends GetxController {
 
     isAdvancingStep.value = true;
     try {
-      // تكرار البريد/الهاتف يتحقق منه الخادم عند الإرسال (422) ويُعاد المستخدم للخطوة الأولى
-      // مع الرسالة تحت الحقل — بدل البحث في /users بدون تسجيل دخول.
       if (step == 0) {
+        // رقم أو بريد مستخدم يظهر هنا تحت حقله، لا بعد إكمال كل الخطوات (والإرسال النهائي يفحص مجدداً).
+        final phone = phoneController.text;
+        final email = emailController.text;
+        final taken = await _authRepository.checkRegisterIdentity(phone: phone, email: email);
+        // عُدّل الحقل أثناء الفحص: النتيجة لا تخص القيمة الحالية.
+        if (phoneController.text != phone || emailController.text != email) return;
+        if (!_applyRegisterFieldErrors(taken)) return;
         registerStep0Validated.value = true;
       } else if (step == 1) {
         registerStep1Validated.value = true;
@@ -320,6 +386,7 @@ class AuthController extends GetxController {
 
   void previousRegisterStep() {
     clearRegisterValidation();
+    birthDateInvalid = false;
     if (registerStep.value > 0) {
       registerStep.value--;
     } else {
@@ -331,12 +398,8 @@ class AuthController extends GetxController {
     registerStepError.value = null;
 
     final step2Errors = _collectRegisterStepErrors(2);
+    if (!acceptedTerms.value) step2Errors['terms'] = 'terms_required'.tr;
     if (!_applyRegisterFieldErrors(step2Errors)) return;
-
-    if (!acceptedTerms.value) {
-      registerStepError.value = 'terms_required'.tr;
-      return;
-    }
 
     isSubmittingRegister.value = true;
     try {
@@ -372,12 +435,8 @@ class AuthController extends GetxController {
           specializationId: payload.specializationId,
           preferredCategories: payload.preferredCategories,
         );
+        // حساب جديد غير مؤكد: goToRoot يفتح شاشة التحقق الإجباري بدل الرئيسية.
         await _afterAuthSuccess();
-        // تأكيد البريد اختياري: يُعرض مرة بعد إنشاء الحساب مع «تخطي الآن».
-        final email = payload.email.trim();
-        if (AppFlags.emailVerificationEnabled && email.isNotEmpty) {
-          unawaited(Get.toNamed(AppRoutes.emailVerification, arguments: {'email': email, 'fromRegister': true}));
-        }
         return;
       }
 
@@ -438,19 +497,23 @@ class AuthController extends GetxController {
         }
         // الجنس وتاريخ الميلاد اختياريان؛ إن اختير التاريخ يجب أن يكون منطقياً.
         final birth = birthDate.value;
-        if (birth != null && !_isValidBirthDate(birth)) {
+        if (birthDateInvalid || (birth != null && !_isValidBirthDate(birth))) {
           errors['birthDate'] = 'pick_valid_birth_date'.tr;
         }
         break;
       case 2:
         // قائمة فارغة (لا بيانات في الخادم بعد) أو فشل تحميلها لا يجوز أن يمنع إنشاء الحساب:
         // الحقل إجباري فقط حين توجد خيارات يمكن اختيارها. الخادم نفسه لا يشترط المدينة.
-        if (cities.isNotEmpty && selectedCityId.value == null) errors['city'] = 'pick_city_validation'.tr;
+        if ((cities.isNotEmpty || citiesLoading.value) && selectedCityId.value == null) {
+          errors['city'] = 'pick_city_validation'.tr;
+        }
+        // الجامعة والاختصاص إجباريان من البكالوريوس فما فوق (كتعديل الملف الشخصي). فشل تحميلهما لا يعفي
+        // منهما: الشاشة تعرض «إعادة المحاولة». وحدها قائمة أكّد الخادم أنها فارغة لا يُشترط الاختيار منها.
         if (requiresUniversityFields) {
-          if (universities.isNotEmpty && selectedUniversityId.value == null) {
+          if ((universities.isNotEmpty || !_referencesLoaded) && selectedUniversityId.value == null) {
             errors['university'] = 'pick_university'.tr;
           }
-          if (specializations.isNotEmpty && selectedSpecializationId.value == null) {
+          if ((specializations.isNotEmpty || !_referencesLoaded) && selectedSpecializationId.value == null) {
             errors['specialization'] = 'pick_specialization'.tr;
           }
         }
@@ -460,32 +523,11 @@ class AuthController extends GetxController {
     return errors;
   }
 
-  void _validatePasswordFieldsLive() {
-    if (registerStep.value != 1) return;
-    registerStep1Validated.value = false;
-
-    final password = registerPasswordController.text;
-    final confirm = confirmPasswordController.text;
-    final nextErrors = Map<String, String>.from(registerFieldErrors);
-
-    nextErrors.remove('password');
-    nextErrors.remove('confirmPassword');
-
-    if (password.isNotEmpty) {
-      final passwordError = _passwordValidationError(password);
-      if (passwordError != null) nextErrors['password'] = passwordError;
-    }
-
-    if (confirm.isNotEmpty || password.isNotEmpty) {
-      if (confirm.isEmpty) {
-        nextErrors['confirmPassword'] = 'confirm_password_required'.tr;
-      } else if (password != confirm) {
-        nextErrors['confirmPassword'] = 'password_mismatch'.tr;
-      }
-    }
-
-    registerFieldErrors.assignAll(nextErrors);
-    registerFieldErrors.refresh();
+  /// يزيل خطأ [field] فور تعديله. الشريط الأعلى يتبعه: يعرض خطأً باقياً أو يختفي.
+  void clearRegisterFieldError(String field) {
+    final removed = registerFieldErrors.remove(field);
+    if (removed == null || registerStepError.value != removed) return;
+    registerStepError.value = registerFieldErrors.isEmpty ? null : registerFieldErrors.values.first;
   }
 
   bool _applyRegisterFieldErrors(Map<String, String> errors) {
@@ -537,16 +579,18 @@ class AuthController extends GetxController {
     }
     _applyRegisterFieldErrors(mapped);
 
-    if (mapped.containsKey('email') || mapped.containsKey('phone')) {
+    // إلى أول خطوة فيها حقل مرفوض، ليظهر الخطأ تحت حقله.
+    if (mapped.keys.any(_stepZeroFields.contains)) {
       registerStep.value = 0;
       registerStep0Validated.value = false;
-    } else if (mapped.containsKey('password') || mapped.containsKey('confirmPassword')) {
+    } else if (mapped.keys.any(_stepOneFields.contains)) {
       registerStep.value = 1;
       registerStep1Validated.value = false;
-    } else if (mapped.containsKey('interests')) {
-      registerStep.value = 2;
     }
   }
+
+  static const _stepZeroFields = {'firstName', 'lastName', 'email', 'phone'};
+  static const _stepOneFields = {'password', 'confirmPassword', 'gender', 'birthDate'};
 
   String _mapApiFieldKey(String key) {
     if (key.startsWith('preferred_tags') ||
@@ -572,6 +616,8 @@ class AuthController extends GetxController {
         return 'specialization';
       case 'birth_date':
         return 'birthDate';
+      case 'education_level':
+        return 'educationLevel';
       default:
         return key;
     }
@@ -627,6 +673,15 @@ class AuthController extends GetxController {
     ]) {
       field.clear();
     }
+    selectedCityId.value = null;
+    selectedGender.value = null;
+    birthDate.value = null;
+    birthDateInvalid = false;
+    selectedEducationLevel.value = null;
+    selectedUniversityId.value = null;
+    selectedSpecializationId.value = null;
+    selectedCategoryIds.clear();
+    acceptedTerms.value = false;
     errorMessage.value = null;
     registerStepError.value = null;
     registerFieldErrors.clear();

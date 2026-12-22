@@ -45,6 +45,8 @@ abstract final class PushNavigation {
       _readId(data, const ['instructor_id', 'instructorId']) != null;
 
   static void openFromMessageData(Map<String, dynamic> data) {
+    // شاشة التحقق الإجباري مفتوحة: الإشعار لا يتجاوزها.
+    if (AppNavigation.verificationPending) return;
     if (data.isEmpty) {
       _openNotifications();
       return;

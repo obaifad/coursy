@@ -69,7 +69,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
   /// الرئيسية تُجلب أثناء أنيميشن الشعار (≈2 ث) فتفتح محمّلة — فقط حين ستكون الوجهة التالية.
   void _prefetchHome() {
     final goesHome = !AppFlags.requireLogin || Get.find<TokenStorage>().isLoggedIn;
-    if (goesHome && Get.isRegistered<HomeRepository>()) {
+    if (goesHome && !AppNavigation.verificationPending && Get.isRegistered<HomeRepository>()) {
       Get.find<HomeRepository>().prefetchHomepage();
     }
   }

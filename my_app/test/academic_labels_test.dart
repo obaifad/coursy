@@ -44,15 +44,17 @@ void main() {
     });
   }
 
-  test('the registration form keeps its own (optional) labels', () {
+  test('registration: the level is optional, university and specialization are not', () {
     final ar = AppTranslations().keys['ar']!;
     final en = AppTranslations().keys['en']!;
     expect(ar['education_level_optional'], 'المستوى التعليمي (اختياري)');
-    expect(ar['university_optional'], 'الجامعة (اختياري)');
-    expect(ar['specialization_optional'], 'الاختصاص (اختياري)');
+    expect(ar['university_label'], 'الجامعة');
+    expect(ar['specialization_label'], 'الاختصاص');
     expect(en['education_level_optional'], 'Education level (optional)');
-    expect(en['university_optional'], 'University (optional)');
-    expect(en['specialization_optional'], 'Specialization (optional)');
+    for (final keys in [ar, en]) {
+      expect(keys.containsKey('university_optional'), isFalse);
+      expect(keys.containsKey('specialization_optional'), isFalse);
+    }
   });
 }
 

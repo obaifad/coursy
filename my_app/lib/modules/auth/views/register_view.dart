@@ -33,16 +33,15 @@ class _TermsAgreement extends GetView<AuthController> {
       decoration: TextDecoration.underline,
       decorationColor: AppColors.primaryInk,
     );
-    return Obx(
-      () => Row(
+    return Obx(() {
+      final error = controller.registerFieldErrors['terms'];
+      final row = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Checkbox(
             value: controller.acceptedTerms.value,
-            onChanged: (value) {
-              controller.acceptedTerms.value = value ?? false;
-              if (controller.acceptedTerms.value) controller.registerStepError.value = null;
-            },
+            isError: error != null,
+            onChanged: (value) => controller.setAcceptedTerms(value ?? false),
           ),
           Expanded(
             child: Padding(
@@ -64,10 +63,34 @@ class _TermsAgreement extends GetView<AuthController> {
             ),
           ),
         ],
-      ),
-    );
+      );
+      if (error == null) return row;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row,
+          Padding(padding: const EdgeInsetsDirectional.only(start: 12), child: _FieldErrorText(error)),
+        ],
+      );
+    });
   }
 }
+
+/// خطأ تحت حقل ليس له InputDecorator (الجنس، خانة الشروط، قائمة لم تُحمَّل).
+class _FieldErrorText extends StatelessWidget {
+  const _FieldErrorText(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    message,
+    style: AppFonts.tajawal(color: AppColors.dangerText, fontSize: AppTextSize.xs, height: 1.4),
+  );
+}
+
+/// حد الخادم لطول الاسم والبريد (`max:255`).
+final List<TextInputFormatter> _maxLengthFormatters = [LengthLimitingTextInputFormatter(255)];
 
 final List<TextInputFormatter> _phoneInputFormatters = [
   FilteringTextInputFormatter.digitsOnly,
@@ -87,6 +110,8 @@ class _RegisterViewState extends State<RegisterView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!Get.isRegistered<AuthController>()) return;
+      // حقل التاريخ يُبنى من جديد بلا النص غير الصحيح الذي كان فيه.
+      controller.birthDateInvalid = false;
       Get.find<AuthController>().prepareRegisterReferenceData();
     });
   }
@@ -365,6 +390,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                 controller: controller.emailController,
                 label: 'email_optional'.tr,
                 keyboardType: TextInputType.emailAddress,
+                inputFormatters: _maxLengthFormatters,
                 textInputAction: TextInputAction.done,
                 prefixIcon: Icons.email_outlined,
                 errorText: _fieldError('email'),
@@ -420,7 +446,7 @@ class _RegisterStepBody extends GetView<AuthController> {
             ),
             const SizedBox(height: 16),
             Text(
-              'gender'.tr,
+              'gender_optional'.tr,
               style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: AppTextSize.md),
             ),
             const SizedBox(height: 8),
@@ -433,36 +459,33 @@ class _RegisterStepBody extends GetView<AuthController> {
                     label: 'male'.tr,
                     selected: controller.selectedGender.value == 'male',
                     // الضغط على المختار يلغيه: الجنس اختياري.
-                    onTap: () =>
-                        controller.selectedGender.value = controller.selectedGender.value == 'male' ? null : 'male',
+                    onTap: () => controller.setGender(controller.selectedGender.value == 'male' ? null : 'male'),
                   ),
                   RegisterChoiceChip(
                     label: 'female'.tr,
                     selected: controller.selectedGender.value == 'female',
-                    onTap: () =>
-                        controller.selectedGender.value = controller.selectedGender.value == 'female' ? null : 'female',
+                    onTap: () => controller.setGender(controller.selectedGender.value == 'female' ? null : 'female'),
                   ),
                 ],
               ),
             ),
-            if (_fieldError('gender') != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                _fieldError('gender')!,
-                style: AppFonts.tajawal(color: AppColors.dangerText, fontSize: AppTextSize.xs),
-              ),
-            ],
+            Obx(() {
+              final error = _fieldError('gender');
+              if (error == null) return const SizedBox.shrink();
+              return Padding(padding: const EdgeInsets.only(top: 6), child: _FieldErrorText(error));
+            }),
             const SizedBox(height: 16),
             Obx(() {
               final now = DateTime.now();
               return TypedDateField(
-                label: 'birth_date'.tr,
+                label: 'birth_date_optional'.tr,
                 value: controller.birthDate.value,
                 errorText: _fieldError('birthDate'),
                 firstDate: DateTime(1950),
                 lastDate: DateTime(now.year - 10, now.month, now.day),
                 initialPickerDate: DateTime(now.year - 20),
-                onChanged: (d) => controller.birthDate.value = d,
+                onChanged: controller.setBirthDate,
+                onInvalidChanged: (invalid) => controller.birthDateInvalid = invalid,
               );
             }),
           ],
@@ -520,7 +543,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                 options: controller.cities
                     .map((c) => AppSheetOption<int>(value: c.id, label: c.name, icon: Icons.location_city_rounded))
                     .toList(),
-                onChanged: (v) => controller.selectedCityId.value = v,
+                onChanged: controller.setCity,
               );
             }),
             const SizedBox(height: 14),
@@ -530,6 +553,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                 label: 'education_level_optional'.tr,
                 hint: 'education_level_hint'.tr,
                 icon: Icons.school_outlined,
+                errorText: controller.registerFieldErrors['educationLevel'],
                 options: AuthController.educationLevels
                     .map(
                       (e) => AppSheetOption<String>(
@@ -544,6 +568,26 @@ class _RegisterStepBody extends GetView<AuthController> {
             ),
             Obx(() {
               if (!controller.requiresUniversityFields) return const SizedBox.shrink();
+              final loadError = controller.referencesError.value;
+              if (loadError != null && controller.universities.isEmpty) {
+                // الحقلان إجباريان: فشل تحميلهما يُعرض مع إعادة المحاولة بدل قائمتين لا تفتحان.
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 18),
+                    Text('register_section_academic'.tr, style: RegisterDecor.sectionLabel()),
+                    const SizedBox(height: 10),
+                    _FieldErrorText(loadError),
+                    const SizedBox(height: 8),
+                    RegisterGhostButton(
+                      label: 'retry'.tr,
+                      onPressed: controller.referencesLoading.value
+                          ? null
+                          : () => controller.loadReferences(force: true),
+                    ),
+                  ],
+                );
+              }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -564,7 +608,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                   else
                     AppSelectField<int>(
                       value: controller.selectedUniversityId.value,
-                      label: 'university_optional'.tr,
+                      label: '${'university_label'.tr} *',
                       hint: 'pick_university'.tr,
                       icon: Icons.account_balance_rounded,
                       errorText: controller.registerFieldErrors['university'],
@@ -573,7 +617,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                             (u) => AppSheetOption<int>(value: u.id, label: u.name, icon: Icons.account_balance_rounded),
                           )
                           .toList(),
-                      onChanged: (v) => controller.selectedUniversityId.value = v,
+                      onChanged: controller.setUniversity,
                     ),
                   const SizedBox(height: 14),
                   if (controller.referencesLoading.value && controller.specializations.isEmpty)
@@ -590,7 +634,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                   else
                     AppSelectField<int>(
                       value: controller.selectedSpecializationId.value,
-                      label: 'specialization_optional'.tr,
+                      label: '${'specialization_label'.tr} *',
                       hint: 'pick_specialization'.tr,
                       icon: Icons.workspace_premium_outlined,
                       errorText: controller.registerFieldErrors['specialization'],
@@ -600,7 +644,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                                 AppSheetOption<int>(value: s.id, label: s.name, icon: Icons.workspace_premium_outlined),
                           )
                           .toList(),
-                      onChanged: (v) => controller.selectedSpecializationId.value = v,
+                      onChanged: controller.setSpecialization,
                     ),
                 ],
               );
@@ -638,6 +682,7 @@ class _RegisterNameFields extends GetView<AuthController> {
       () => RegisterFloatingField(
         controller: controller.firstNameController,
         label: '${'first_name'.tr} *',
+        inputFormatters: _maxLengthFormatters,
         textInputAction: TextInputAction.next,
         prefixIcon: Icons.person_outline_rounded,
         errorText: controller.registerFieldErrors['firstName'],
@@ -647,6 +692,7 @@ class _RegisterNameFields extends GetView<AuthController> {
       () => RegisterFloatingField(
         controller: controller.lastNameController,
         label: '${'last_name'.tr} *',
+        inputFormatters: _maxLengthFormatters,
         textInputAction: TextInputAction.next,
         prefixIcon: Icons.badge_outlined,
         errorText: controller.registerFieldErrors['lastName'],

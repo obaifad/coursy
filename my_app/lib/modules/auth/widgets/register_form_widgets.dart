@@ -770,6 +770,7 @@ class TypedDateField extends StatefulWidget {
     required this.onChanged,
     required this.firstDate,
     required this.lastDate,
+    this.onInvalidChanged,
     this.initialPickerDate,
     this.errorText,
   });
@@ -777,6 +778,9 @@ class TypedDateField extends StatefulWidget {
   final String label;
   final DateTime? value;
   final ValueChanged<DateTime?> onChanged;
+
+  /// true: في الحقل نص ليس تاريخاً صحيحاً ضمن المدى ([onChanged] يعيد null له وللحقل الفارغ معاً).
+  final ValueChanged<bool>? onInvalidChanged;
   final DateTime firstDate;
   final DateTime lastDate;
   final DateTime? initialPickerDate;
@@ -823,7 +827,9 @@ class _TypedDateFieldState extends State<TypedDateField> {
     final date = TypedDate.parse(text);
     final valid = date != null && _inRange(date);
     widget.onChanged(valid ? date : null);
-    if (_localError != null && (valid || text.isEmpty)) setState(() => _localError = null);
+    widget.onInvalidChanged?.call(!valid && text.trim().isNotEmpty);
+    // الخطأ يختفي مع أول تعديل كبقية الحقول، ويعود عند الخروج إن بقي التاريخ غير صحيح.
+    if (_localError != null) setState(() => _localError = null);
   }
 
   /// عند الخروج من الحقل: يترتّب التاريخ الصحيح (01/09/2000)، ويظهر الخطأ لغير الصحيح.
@@ -865,6 +871,7 @@ class _TypedDateFieldState extends State<TypedDateField> {
       _text.text = TypedDate.display(picked);
     });
     widget.onChanged(picked);
+    widget.onInvalidChanged?.call(false);
   }
 
   @override

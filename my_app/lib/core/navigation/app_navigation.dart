@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../modules/root/controllers/root_controller.dart';
 import '../../routes/app_routes.dart';
 import '../bindings/root_binding.dart';
+import '../storage/token_storage.dart';
 
 /// تنقل آمن إلى الشاشة الرئيسية مع تسجيل RootBinding دائماً.
 abstract final class AppNavigation {
@@ -10,7 +11,18 @@ abstract final class AppNavigation {
     RootBinding().dependencies();
   }
 
+  /// حساب جديد لم يُدخل رمز التحقق بعد.
+  static bool get verificationPending =>
+      Get.isRegistered<TokenStorage>() &&
+      Get.find<TokenStorage>().isLoggedIn &&
+      Get.find<TokenStorage>().verificationPending.value;
+
+  /// المدخل الوحيد للرئيسية (بعد الدخول، الإقلاع، الإشعارات…)، فشرط التحقق هنا يشملها كلها.
   static void goToRoot({int? tab}) {
+    if (verificationPending) {
+      if (Get.currentRoute != AppRoutes.accountVerification) Get.offAllNamed(AppRoutes.accountVerification);
+      return;
+    }
     ensureRootBinding();
     final root = Get.find<RootController>();
     if (Get.currentRoute != AppRoutes.root) {
