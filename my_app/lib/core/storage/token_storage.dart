@@ -42,6 +42,10 @@ class TokenStorage extends GetxService {
   /// في `/student/me`). يُقرأ مع كل طلب؛ غيابه = false.
   final RxBool phoneVerificationAvailable = false.obs;
 
+  /// حساب جديد لم يؤكد هاتفه ولا بريده: لا تُفتح الرئيسية حتى يُدخل الرمز ([AppNavigation.goToRoot]).
+  /// محفوظ مع الجلسة، فإغلاق التطبيق وفتحه لا يتجاوزه؛ وتأكيد أي من القناتين يزيله.
+  final RxBool verificationPending = false.obs;
+
   int? get studentId => _studentId.value;
   String? get token => _token.value;
   bool get isLoggedIn => _token.value != null && _token.value!.isNotEmpty;
@@ -139,6 +143,7 @@ class TokenStorage extends GetxService {
     phoneVerified.value = storedVerified == null ? null : storedVerified == 'true';
     final storedEmailVerified = stored[SessionKeys.emailVerified];
     emailVerified.value = storedEmailVerified == null ? null : storedEmailVerified == 'true';
+    verificationPending.value = stored[SessionKeys.verificationPending] == 'true';
 
     final sid = int.tryParse(stored[SessionKeys.studentId] ?? '');
     _studentId.value = (sid != null && sid > 0) ? sid : null;
@@ -174,7 +179,10 @@ class TokenStorage extends GetxService {
     String? avatarUrl,
     bool? verifiedPhone,
     int? studentId,
+    bool? verificationRequired,
   }) async {
+    // قبل التوكن: إغلاق التطبيق بين الكتابتين لا يترك جلسة بلا شرط التحقق.
+    if (verificationRequired != null) await _saveVerificationPending(verificationRequired);
     if (_token.value != token) {
       _token.value = token;
       await _secure.write(SessionKeys.accessToken, token);
@@ -201,7 +209,18 @@ class TokenStorage extends GetxService {
     }
   }
 
+  Future<void> _saveVerificationPending(bool pending) async {
+    if (verificationPending.value == pending) return;
+    verificationPending.value = pending;
+    if (pending) {
+      await _secure.write(SessionKeys.verificationPending, 'true');
+    } else {
+      await _secure.delete(SessionKeys.verificationPending);
+    }
+  }
+
   Future<void> savePhoneVerified(bool verified) async {
+    if (verified) await _saveVerificationPending(false);
     if (phoneVerified.value == verified) return;
     phoneVerified.value = verified;
     await _secure.write(SessionKeys.phoneVerified, verified ? 'true' : 'false');
@@ -210,6 +229,7 @@ class TokenStorage extends GetxService {
   Future<void> markPhoneVerified() => savePhoneVerified(true);
 
   Future<void> saveEmailVerified(bool verified) async {
+    if (verified) await _saveVerificationPending(false);
     if (emailVerified.value == verified) return;
     emailVerified.value = verified;
     await _secure.write(SessionKeys.emailVerified, verified ? 'true' : 'false');
@@ -226,6 +246,7 @@ class TokenStorage extends GetxService {
   Future<void> clearSession() async {
     _token.value = null;
     hasEmail.value = null;
+    verificationPending.value = false;
     phoneVerificationAvailable.value = false;
     userName.value = null;
     userPhone.value = null;

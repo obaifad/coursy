@@ -6,6 +6,7 @@ import '../../../core/responsive/responsive.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/design_system.dart';
 import '../controllers/phone_verification_controller.dart';
+import '../widgets/change_email_sheet.dart';
 import '../widgets/register_form_widgets.dart';
 
 import '../../../theme/app_fonts.dart';
@@ -33,6 +34,11 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
                       ? _SendStep(controller: controller)
                       : _VerifyStep(controller: controller),
                 ),
+                if (controller.mandatory) ...[
+                  const SizedBox(height: 12),
+                  TextButton(onPressed: controller.onUseEmail, child: Text('verify_by_email_instead'.tr)),
+                  TextButton(onPressed: controller.onLogout, child: Text('logout'.tr)),
+                ],
               ],
             ),
           ),
@@ -40,6 +46,22 @@ class PhoneVerificationView extends GetView<PhoneVerificationController> {
       ),
     );
   }
+}
+
+/// «تغيير الرقم» في الخطوتين: من كتب رقمه خطأ لا يصله رمز أصلاً.
+class _ChangeNumberButton extends StatelessWidget {
+  const _ChangeNumberButton({required this.controller});
+  final PhoneVerificationController controller;
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => TextButton(
+      onPressed: controller.isSending.value || controller.isLoading.value
+          ? null
+          : () => showChangePhoneSheet(context, initialPhone: controller.phone, onSubmit: controller.changeNumber),
+      child: Text('change_number'.tr),
+    ),
+  );
 }
 
 class _StepIndicator extends StatelessWidget {
@@ -103,10 +125,12 @@ class _SendStep extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl),
         ),
         const SizedBox(height: 8),
-        Text(
-          'otp_will_send'.trParams({'phone': controller.phone}),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
+        Obx(
+          () => Text(
+            'otp_will_send'.trParams({'phone': controller.phone}),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
+          ),
         ),
         const SizedBox(height: 20),
         Obx(
@@ -118,24 +142,19 @@ class _SendStep extends StatelessWidget {
         ),
         Obx(() {
           final error = controller.errorMessage.value;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  error,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.dangerText, height: 1.4),
-                ),
-              ],
-              if (controller.offerEditNumber.value)
-                TextButton(onPressed: controller.editNumber, child: Text('change_number'.tr)),
-            ],
+          if (error == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              error,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.dangerText, height: 1.4),
+            ),
           );
         }),
         const SizedBox(height: 4),
-        TextButton(onPressed: Get.back, child: Text('skip_for_now'.tr)),
+        _ChangeNumberButton(controller: controller),
+        if (!controller.mandatory) TextButton(onPressed: Get.back, child: Text('skip_for_now'.tr)),
       ],
     );
   }
@@ -201,7 +220,7 @@ class _VerifyStep extends StatelessWidget {
             ),
           ),
         ),
-        TextButton(onPressed: () => controller.step.value = 0, child: Text('change_number'.tr)),
+        _ChangeNumberButton(controller: controller),
       ],
     );
   }

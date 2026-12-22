@@ -32,7 +32,7 @@ class EmailVerificationView extends GetView<EmailVerificationController> {
           AppHeroHeader(
             title: 'verify_email_title'.tr,
             subtitle: 'verify_email_header_subtitle'.tr,
-            badge: 'optional_step_badge'.tr,
+            badge: controller.mandatory ? null : 'optional_step_badge'.tr,
             // بعد التسجيل لا صفحة للرجوع إليها — «تخطي الآن» هو المخرج.
             onBack: controller.fromRegister ? null : Get.back,
           ),
@@ -59,9 +59,9 @@ class EmailVerificationView extends GetView<EmailVerificationController> {
                         ? const SizedBox.shrink()
                         : Center(
                             child: TextButton(
-                              onPressed: controller.leave,
+                              onPressed: controller.mandatory ? controller.onLogout : controller.leave,
                               child: Text(
-                                'skip_for_now'.tr,
+                                (controller.mandatory ? 'logout' : 'skip_for_now').tr,
                                 style: AppFonts.tajawal(
                                   fontSize: AppTextSize.md,
                                   fontWeight: FontWeight.w500,

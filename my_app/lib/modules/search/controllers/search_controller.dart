@@ -129,11 +129,36 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
   void onInit() {
     super.onInit();
     queryController.addListener(_onQueryChanged);
+    _hydrateFilters();
     afterRouteSettles(_loadFilters);
+  }
+
+  /// آخر تصنيفات ومدن محفوظة على القرص تظهر في ورقة الفلاتر فوراً، والشبكة تحدّثها.
+  void _hydrateFilters() {
+    final savedCategories = _categoryRepository.cachedCategories();
+    if (savedCategories != null && savedCategories.isNotEmpty) categories.assignAll(savedCategories);
+    final savedCities = _cityRepository.cachedCities();
+    if (savedCities != null && savedCities.isNotEmpty) cities.assignAll(savedCities);
+  }
+
+  bool _filtersLoading = false;
+
+  /// فتح ورقة الفلاتر: ما لم يصل بعد (فشل جلبه) يُطلب من جديد بدل بقائه مخفياً حتى إعادة فتح البحث.
+  Future<void> ensureFilters() async {
+    if ((categories.isEmpty || cities.isEmpty) && !_filtersLoading) await _loadFilters();
   }
 
   Future<void> _loadFilters() async {
     final session = beginLoad('filters');
+    _filtersLoading = true;
+    try {
+      await _fetchFilters(session);
+    } finally {
+      finishLoad(session, () => _filtersLoading = false);
+    }
+  }
+
+  Future<void> _fetchFilters(LoadSession session) async {
     try {
       final cats = await _categoryRepository.fetchCategories();
       applyIfCurrent(session, () => categories.assignAll(cats));

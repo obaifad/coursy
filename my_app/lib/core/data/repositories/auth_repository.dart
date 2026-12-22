@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import '../../config/app_debug_log.dart';
+import '../../config/app_flags.dart';
 import '../../models/register_payload.dart';
 import '../../network/api_client.dart';
 import '../../network/api_endpoints.dart';
@@ -65,6 +66,32 @@ class AuthRepository extends GetxService {
     return extractUserMap(body);
   }
 
+  /// يسأل الخادم قبل مغادرة الخطوة الأولى: هل الهاتف أو البريد مستخدم؟ يُرجع أخطاء الحقلين فقط.
+  ///
+  /// لا مسار مخصصاً على الخادم بعد، فتُستخدم قواعد `/student/register` نفسها بطلب ناقص عمداً: بلا اسم
+  /// ولا كلمة مرور يردّ دائماً 422 ولا يُنشأ حساب. (يتشارك معه حدّ 5 طلبات في الدقيقة لكل IP.)
+  /// تعذّر الفحص على الخادم (429، 5xx) لا يوقف التسجيل: الإرسال النهائي يفحص مجدداً. وانقطاع الاتصال يُرمى.
+  Future<Map<String, String>> checkRegisterIdentity({required String phone, String email = ''}) async {
+    try {
+      await _client.handle(
+        () => _client.post(
+          ApiEndpoints.studentRegister,
+          data: {'phone': phone.trim(), if (email.trim().isNotEmpty) 'email': email.trim()},
+        ),
+        (_) => null,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == null) rethrow;
+      if (e.statusCode == 422) {
+        return {
+          for (final field in (e.fieldErrors ?? const <String, String>{}).entries)
+            if (field.key == 'phone' || field.key == 'email') field.key: field.value,
+        };
+      }
+    }
+    return const {};
+  }
+
   Future<bool> register(RegisterPayload payload) async {
     final body = await _client.handle(
       () => _client.post(ApiEndpoints.studentRegister, data: payload.toJson()),
@@ -73,7 +100,7 @@ class AuthRepository extends GetxService {
 
     final token = extractToken(body);
     if (token != null && token.isNotEmpty) {
-      await _saveSessionFromBody(body);
+      await _saveSessionFromBody(body, justRegistered: true);
       _printTokenForDebug('register', token);
       return true;
     }
@@ -143,7 +170,7 @@ class AuthRepository extends GetxService {
     await _tokenStorage.saveEmailVerified(true);
   }
 
-  Future<void> _saveSessionFromBody(dynamic body) async {
+  Future<void> _saveSessionFromBody(dynamic body, {bool justRegistered = false}) async {
     final token = extractToken(body);
     if (token == null || token.isEmpty) {
       throw ApiException('error_no_login_token'.tr);
@@ -159,6 +186,11 @@ class AuthRepository extends GetxService {
       phone: phone,
       verifiedPhone: phoneVerificationStatus(user),
       studentId: studentId,
+      verificationRequired: requiresVerification(
+        user,
+        since: AppFlags.verificationRequiredSince,
+        justRegistered: justRegistered,
+      ),
     );
     if (userHasEmail(user) == false) {
       await _tokenStorage.saveNoEmail();

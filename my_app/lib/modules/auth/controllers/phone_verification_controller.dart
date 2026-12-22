@@ -5,13 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/data/repositories/auth_repository.dart';
+import '../../../core/data/repositories/profile_repository.dart';
 import '../../../core/navigation/app_navigation.dart';
-import '../../../routes/app_routes.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../profile/controllers/profile_controller.dart';
 
 class PhoneVerificationController extends GetxController {
+  PhoneVerificationController({this.mandatory = false, this.onLogout, this.onUseEmail});
+
+  /// داخل شاشة التحقق الإجباري: لا «تخطي»؛ المخارج هي البريد ([onUseEmail]) أو الخروج ([onLogout]).
+  final bool mandatory;
+  final VoidCallback? onLogout;
+  final VoidCallback? onUseEmail;
+
   final AuthRepository _authRepository = Get.find();
   final TokenStorage _tokenStorage = Get.find();
 
@@ -22,9 +30,6 @@ class PhoneVerificationController extends GetxController {
   final step = 0.obs;
   final resendSeconds = 0.obs;
   final debugOtpHint = RxnString();
-
-  /// 422 عند الإرسال (لا رقم، أو رقم لا تصله الرسائل): نعرض «تغيير الرقم».
-  final offerEditNumber = false.obs;
 
   /// الرمز دائماً 6 أرقام.
   static const codeLength = 6;
@@ -50,7 +55,6 @@ class PhoneVerificationController extends GetxController {
 
     isSending.value = true;
     errorMessage.value = null;
-    offerEditNumber.value = false;
     try {
       final result = await _authRepository.sendMobileVerificationCode();
       step.value = 1;
@@ -66,10 +70,9 @@ class PhoneVerificationController extends GetxController {
         // الرقم مؤكد أصلاً.
         await _tokenStorage.markPhoneVerified();
         AppToast.show('verified_success'.tr, e.message, kind: ToastKind.success);
-        Get.back();
+        mandatory ? AppNavigation.goToRoot(tab: 2) : Get.back();
         return;
       }
-      offerEditNumber.value = e.statusCode == 422;
       errorMessage.value = e.message;
       AppToast.show('error'.tr, e.message);
     } catch (_) {
@@ -91,7 +94,7 @@ class PhoneVerificationController extends GetxController {
     try {
       await _authRepository.verifyMobileCode(code);
       await _tokenStorage.markPhoneVerified();
-      AppNavigation.goToRoot();
+      AppNavigation.goToRoot(tab: mandatory ? 2 : null);
       AppToast.show('verified_success'.tr, 'phone_verified_msg'.tr, kind: ToastKind.success);
     } on ApiException catch (e) {
       errorMessage.value = e.message;
@@ -108,8 +111,21 @@ class PhoneVerificationController extends GetxController {
     }
   }
 
-  /// رقم لا تصله الرسائل: تعديله من «تعديل الملف الشخصي» (التغيير يعيد الرقم غير مؤكد).
-  void editNumber() => Get.toNamed(AppRoutes.editProfile);
+  /// رقم مكتوب خطأ أو لا تصله الرسائل: يُحفظ الجديد ثم يُرسل الرمز إليه. يُرجع أخطاء الحقول أو null.
+  Future<Map<String, String>?> changeNumber(String value, String currentPassword) async {
+    final errors = await Get.find<ProfileRepository>().changePhone(value, currentPassword);
+    if (errors != null || isClosed) return errors;
+    // «تعديل الملف الشخصي» يعيد إرسال الرقم مع كل حفظ، فلا يبقى فيه الرقم القديم.
+    if (Get.isRegistered<ProfileController>()) Get.find<ProfileController>().phoneController.text = phone;
+    // الرمز السابق كان للرقم القديم.
+    _timer?.cancel();
+    resendSeconds.value = 0;
+    otpController.clear();
+    debugOtpHint.value = null;
+    step.value = 0;
+    unawaited(sendCode());
+    return null;
+  }
 
   void _startResendTimer(int seconds) {
     _timer?.cancel();

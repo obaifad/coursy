@@ -11,6 +11,10 @@ class CategoryRepository extends GetxService {
 
   final ApiClient _client;
 
+  /// التصنيفات كما حُفظت على القرص (الصفحة الأولى، وهي عادةً كلها)، أو null.
+  List<CategoryModel>? cachedCategories({int perPage = 50}) =>
+      cachedFirstPage(_client, ApiEndpoints.categories, CategoryModel.fromJson, perPage: perPage);
+
   /// كل التصنيفات/الاهتمامات — يجلب كل الصفحات حتى total من الـ API (أي عدد).
   Future<List<CategoryModel>> fetchCategories({int perPage = 50}) async {
     return fetchAllPages(_client, ApiEndpoints.categories, CategoryModel.fromJson, perPage: perPage);

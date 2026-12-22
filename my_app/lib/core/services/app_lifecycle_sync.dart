@@ -87,6 +87,7 @@ class AppLifecycleSync extends GetxService with WidgetsBindingObserver {
   void _refreshVisibleTab() {
     if (!Get.isRegistered<RootController>() || Get.currentRoute != AppRoutes.root) return;
     final tab = Get.find<RootController>().currentIndex.value;
+    Get.find<RootController>().ensureTabFilters(tab);
     if (tab == 2) HomeScrollReset.notifyIfHomeVisible(scrollToTop: false);
     if (tab == 3 && Get.isRegistered<MyCoursesController>()) {
       unawaited(Get.find<MyCoursesController>().loadIfStale());

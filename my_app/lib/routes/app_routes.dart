@@ -6,6 +6,7 @@ abstract class AppRoutes {
   static const forgotPassword = '/forgot-password';
   static const phoneVerification = '/phone-verification';
   static const emailVerification = '/email-verification';
+  static const accountVerification = '/account-verification';
   static const root = '/root';
   static const search = '/search';
   static const courseDetails = '/course-details';

@@ -19,7 +19,17 @@ import '../../../core/storage/token_storage.dart';
 /// لا يُرسل رمز عند الفتح وحده: الصفحة تُفتح تلقائياً بعد التسجيل، وكل إرسال يبدأ العدّاد ويستهلك حدّ الخادم.
 class EmailVerificationController extends GetxController {
   /// [initialEmail] و[openedFromRegister] و[sendOnOpen] تتقدّم على Get.arguments (للاختبار أو الاستدعاء المباشر).
-  EmailVerificationController({this.initialEmail, this.openedFromRegister, this.sendOnOpen});
+  EmailVerificationController({
+    this.initialEmail,
+    this.openedFromRegister,
+    this.sendOnOpen,
+    this.mandatory = false,
+    this.onLogout,
+  });
+
+  /// داخل شاشة التحقق الإجباري: لا «تخطي»، والمخرج الوحيد غير الرمز هو [onLogout].
+  final bool mandatory;
+  final VoidCallback? onLogout;
 
   final String? initialEmail;
   final bool? openedFromRegister;

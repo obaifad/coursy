@@ -51,6 +51,25 @@ class ProfileRepository extends GetxService {
     }
   }
 
+  /// يغيّر رقم الهاتف بكلمة المرور الحالية (الرقم وسيلة دخول، فالخادم يطلبها). يُرجع أخطاء الحقول
+  /// (`phone` / `current_password`) أو null عند النجاح. الرقم الجديد يبدأ غير مؤكد.
+  Future<Map<String, String>?> changePhone(String phone, String currentPassword) async {
+    final value = phone.trim();
+    if (!RegExp(r'^09\d{8}$').hasMatch(value)) return {'phone': 'enter_valid_phone'.tr};
+    if (currentPassword.isEmpty) return {'current_password': 'current_password_required_phone'.tr};
+    try {
+      await updateProfile(StudentProfilePayload(phone: value, currentPassword: currentPassword));
+      await syncProfileToSession(phone: value);
+      return null;
+    } on ApiException catch (e) {
+      final fields = e.fieldErrors ?? const {};
+      if (fields.containsKey('current_password')) return {'current_password': fields['current_password']!};
+      return {'phone': fields['phone'] ?? e.message};
+    } catch (_) {
+      return {'phone': 'connection_error'.tr};
+    }
+  }
+
   /// `/student/me` (يحمل الملف الأكاديمي `student_profile`) + الكاش المحلي.
   /// (`GET /student/profile` غير موجود على الخادم — المسار للتعديل فقط — فكان كل تحميل يفشل بـ 405.)
   Future<Map<String, dynamic>> fetchFullStudentUser() async {

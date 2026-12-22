@@ -149,6 +149,15 @@ bool? emailVerificationStatus(Map<String, dynamic>? user) {
   return v != null && v.toString().isNotEmpty && v.toString() != 'null';
 }
 
+/// هل يجب إدخال رمز تحقق قبل الرئيسية؟ لا هاتف ولا بريد مؤكد، والحساب منشأ الآن ([justRegistered])
+/// أو منذ [since] حسب `created_at`.
+bool requiresVerification(Map<String, dynamic>? user, {required DateTime since, bool justRegistered = false}) {
+  if (phoneVerificationStatus(user) == true || emailVerificationStatus(user) == true) return false;
+  if (justRegistered) return true;
+  final createdAt = DateTime.tryParse(user?['created_at']?.toString() ?? '');
+  return createdAt != null && !createdAt.isBefore(since);
+}
+
 /// `phone_verification_available` من `/student/me` (بجانب `user`، أو داخل `data`). غيابه = false.
 bool phoneVerificationAvailableIn(dynamic body) {
   if (body is! Map) return false;

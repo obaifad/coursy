@@ -71,17 +71,29 @@ class InstitutesController extends GetxController with LatestLoadGuard, InitialL
     super.onClose();
   }
 
+  /// فشل الجلب يُبقي المدن الظاهرة: كان يفرّغها فيختفي شريط المدن حتى إعادة فتح التطبيق.
   Future<void> _loadCities() async {
     final session = beginLoad('cities');
+    _citiesLoading = true;
     try {
       final fresh = await _cityRepository.fetchCities();
       applyIfCurrent(session, () => cities.assignAll(fresh));
-    } on ApiCancelledException {
-      return;
     } catch (_) {
-      if (shouldApply(session)) cities.clear();
+      // تُعاد المحاولة بالسحب للتحديث أو عند العودة للتبويب ([ensureCities]).
+    } finally {
+      finishLoad(session, () => _citiesLoading = false);
     }
   }
+
+  bool _citiesLoading = false;
+
+  /// العودة للتبويب أو للتطبيق: إن لم تصل المدن بعد تُطلب من جديد (لا طلب إن كانت ظاهرة أو قيد الجلب).
+  Future<void> ensureCities() async {
+    if (cities.isEmpty && !_citiesLoading) await _loadCities();
+  }
+
+  /// السحب للتحديث: المعاهد والمدن معاً.
+  Future<void> refreshAll() => Future.wait<void>([loadInstitutes(), _loadCities()]);
 
   Future<void> reloadLocalizedData() async {
     await _loadCities();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -59,6 +61,7 @@ class _SearchScrollViewState extends State<_SearchScrollView> {
   }
 
   void _openFilters() {
+    unawaited(controller.ensureFilters());
     showAppFloatingSheet(
       context: context,
       builder: (_) => _FilterSheet(controller: controller),
@@ -808,22 +811,29 @@ class _FilterSheetState extends State<_FilterSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (c.categories.isNotEmpty)
-                    _FilterChipGroup<int>(
-                      label: 'search_category_filter'.tr,
-                      allLabel: 'filter_all'.tr,
-                      value: categoryId,
-                      options: [for (final cat in c.categories) (cat.id, cat.name)],
-                      onChanged: (v) => _update(() => categoryId = v),
-                    ),
-                  if (c.cities.isNotEmpty)
-                    _FilterChipGroup<int>(
-                      label: 'search_city_filter'.tr,
-                      allLabel: 'filter_all_cities'.tr,
-                      value: cityId,
-                      options: [for (final city in c.cities) (city.id, city.name)],
-                      onChanged: (v) => _update(() => cityId = v),
-                    ),
+                  // Obx: ما يصل والورقة مفتوحة يظهر فيها.
+                  Obx(
+                    () => c.categories.isEmpty
+                        ? const SizedBox.shrink()
+                        : _FilterChipGroup<int>(
+                            label: 'search_category_filter'.tr,
+                            allLabel: 'filter_all'.tr,
+                            value: categoryId,
+                            options: [for (final cat in c.categories) (cat.id, cat.name)],
+                            onChanged: (v) => _update(() => categoryId = v),
+                          ),
+                  ),
+                  Obx(
+                    () => c.cities.isEmpty
+                        ? const SizedBox.shrink()
+                        : _FilterChipGroup<int>(
+                            label: 'search_city_filter'.tr,
+                            allLabel: 'filter_all_cities'.tr,
+                            value: cityId,
+                            options: [for (final city in c.cities) (city.id, city.name)],
+                            onChanged: (v) => _update(() => cityId = v),
+                          ),
+                  ),
                   _FilterChipGroup<String>(
                     label: 'search_level_filter'.tr,
                     allLabel: 'filter_all'.tr,

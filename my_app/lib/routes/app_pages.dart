@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import '../modules/auth/controllers/auth_controller.dart';
+import '../modules/auth/controllers/account_verification_controller.dart';
 import '../modules/auth/controllers/forgot_password_controller.dart';
+import '../modules/auth/views/account_verification_view.dart';
 import '../modules/auth/controllers/phone_verification_controller.dart';
 import '../modules/auth/views/auth_views.dart';
 import '../modules/auth/views/register_view.dart';
@@ -74,6 +76,11 @@ class AppPages {
       name: AppRoutes.emailVerification,
       page: () => const EmailVerificationView(),
       binding: BindingsBuilder(() => Get.lazyPut<EmailVerificationController>(() => EmailVerificationController())),
+    ),
+    GetPage(
+      name: AppRoutes.accountVerification,
+      page: () => const AccountVerificationView(),
+      binding: BindingsBuilder(() => Get.lazyPut<AccountVerificationController>(() => AccountVerificationController())),
     ),
     GetPage(name: AppRoutes.root, page: () => const RootView(), binding: RootBinding()),
     GetPage(

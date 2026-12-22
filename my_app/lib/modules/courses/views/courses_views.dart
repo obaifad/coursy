@@ -50,7 +50,7 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
   Widget build(BuildContext context) {
     final hPad = AppLayout.horizontalPage(context);
     return RefreshIndicator(
-      onRefresh: c.loadCourses,
+      onRefresh: c.refreshAll,
       // المؤشر تحت شريط الأدوات المثبّت لا خلفه.
       edgeOffset: MediaQuery.paddingOf(context).top + AppBrandSliverAppBar.toolbarHeight,
       child: Obx(() {

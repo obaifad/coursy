@@ -10,4 +10,8 @@ abstract final class AppFlags {
   /// الخادم ينشر `/student/email-verification/send` و`/verify` ويرسل `email_verified_at` دائماً في
   /// `/student/me`؛ إن غاب الحقل تبقى الحالة «غير معروفة» فلا يظهر خيار التأكيد.
   static const bool emailVerificationEnabled = true;
+
+  /// التحقق برمز إجباري قبل الرئيسية للحسابات المنشأة منذ هذا التاريخ (`created_at` من الخادم).
+  /// الحسابات الأقدم غير المؤكدة تبقى تعمل كما كانت.
+  static final DateTime verificationRequiredSince = DateTime.utc(2026, 12, 22);
 }

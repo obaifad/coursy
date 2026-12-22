@@ -338,6 +338,12 @@ class FakeRecentSearches extends RecentSearchStorage {
   Future<void> clear() async => queries.clear();
 }
 
+class _Auth extends AuthRepository {
+  _Auth(super.client, super.tokens);
+  @override
+  Future<Map<String, String>> checkRegisterIdentity({required String phone, String email = ''}) async => const {};
+}
+
 class _StudentId extends StudentIdResolver {
   _StudentId(super.tokens, super.profile);
   @override
@@ -382,7 +388,7 @@ Future<TokenStorage> registerFakes({required bool loggedIn, required String loca
   Get.put<PaymentRepository>(_Payments(client));
   Get.put<ReviewRepository>(_Reviews(client));
   Get.put<SearchRepository>(_Search(client, rating));
-  Get.put<AuthRepository>(AuthRepository(client, tokens));
+  Get.put<AuthRepository>(_Auth(client, tokens));
   final favoritesRepo = Get.put<FavoritesRepository>(_Favorites(client, resolver));
   Get.put(FavoritesService(favoritesRepo, tokens));
   Get.put(PushNotificationService(tokens, DeviceRepository(client)));
