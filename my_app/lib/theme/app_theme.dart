@@ -166,6 +166,9 @@ class AppTheme {
         fillColor: AppColors.card.withValues(alpha: 0.95),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md), borderSide: BorderSide.none),
+        // بلا «…» في الأمثلة، والخطأ بأسطره كاملة: لمس نص مقصوص بها قد يُغلق التطبيق (انظر ClippedText).
+        hintStyle: const TextStyle(overflow: TextOverflow.clip),
+        errorMaxLines: 5,
       ),
     );
   }

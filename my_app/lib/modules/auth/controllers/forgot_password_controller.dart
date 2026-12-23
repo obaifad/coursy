@@ -3,41 +3,59 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/config/app_debug_log.dart';
 import '../../../core/data/repositories/auth_repository.dart';
+import '../../../core/navigation/app_navigation.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/session/session_refresh.dart';
+import '../../../core/storage/token_storage.dart';
+import '../../../core/utils/app_toast.dart';
+import '../../../core/utils/reset_identifier.dart';
 import '../../../routes/app_routes.dart';
 import 'auth_controller.dart';
-import '../../../core/utils/app_toast.dart';
 
-/// استعادة كلمة المرور برقم الهاتف أو البريد: رمز من 6 أرقام يصل إلى بريد الحساب، ثم كلمة مرور جديدة.
+/// استعادة كلمة المرور: رمز من 6 أرقام يصل إلى ما كتبه المستخدم نفسه (SMS للرقم، بريد للبريد)، ثم كلمة
+/// مرور جديدة.
 class ForgotPasswordController extends GetxController {
   final AuthRepository _authRepository = Get.find();
 
   static const _resendSeconds = 60;
-  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-  static final _codePattern = RegExp(r'^\d{6}$');
+  static const codeLength = 6;
+  static final _codePattern = RegExp(r'^[0-9]{6}$');
 
-  /// رقم الهاتف أو البريد.
+  /// حقل واحد للرقم والبريد: يبقى مركّزاً ولوحة المفاتيح مفتوحة عند التبديل بينهما.
   final loginController = TextEditingController();
   final codeController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmController = TextEditingController();
+  final codeFocus = FocusNode();
 
   /// 0 = إدخال الرقم أو البريد، 1 = الرمز وكلمة المرور الجديدة.
   final step = 0.obs;
+  final channel = ResetChannel.sms.obs;
   final isSending = false.obs;
   final isResetting = false.obs;
   final hidePassword = true.obs;
+  final hideConfirm = true.obs;
   final resendIn = 0.obs;
   final errors = <String, String>{}.obs;
 
-  /// البريد الذي أُرسل إليه الرمز مخفياً (من الخادم)، أو null.
+  /// يزيد مع كل رمز مرفوض: الخانات تهتز.
+  final codeErrorTick = 0.obs;
+
+  /// القناة التي أرسل إليها الخادم فعلاً، والعنوان مخفياً — يصفان ما حدث لا ما طُلب.
+  final sentChannel = Rxn<ResetChannel>();
   final destination = RxnString();
 
-  /// الحساب بلا بريد: لا يمكن إرسال رمز، فنعرض «تواصل معنا».
-  final noResetChannel = false.obs;
+  /// تعذّر الإرسال على هذه القناة لهذا الحساب: يظهر زر «تواصل معنا».
+  final needsSupport = false.obs;
 
+  /// صاحب الرمز الحالي والعدّاد. كلمة المرور تُغيّر له، لا لنص الحقل الذي قد يكون تغيّر.
+  ResetIdentifier? _sentTo;
   Timer? _timer;
+
+  /// ما كُتب في الوضع الآخر، ليعود عند الرجوع إليه.
+  final _drafts = <ResetChannel, String>{};
 
   @override
   void onClose() {
@@ -46,77 +64,191 @@ class ForgotPasswordController extends GetxController {
     codeController.dispose();
     passwordController.dispose();
     confirmController.dispose();
+    codeFocus.dispose();
     super.onClose();
   }
 
-  void clearError(String field) => errors.remove(field);
+  // ————— الخطوة الأولى —————
+
+  void setChannel(ResetChannel value) {
+    if (channel.value == value || isSending.value) return;
+    _drafts[channel.value] = loginController.text;
+    channel.value = value;
+    loginController.text = _drafts[value] ?? '';
+    _clearLoginError();
+  }
+
+  void onLoginChanged(String text) {
+    _clearLoginError();
+    // بريد كُتب أو لُصق في حقل الرقم: ينتقل الحقل إلى البريد بنصه.
+    if (channel.value == ResetChannel.sms && ResetIdentifier.looksLikeEmail(text)) channel.value = ResetChannel.email;
+  }
+
+  void _clearLoginError() {
+    errors.remove('login');
+    needsSupport.value = false;
+  }
+
+  ResetIdentifier? _parseLogin() {
+    final text = loginController.text;
+    if (channel.value == ResetChannel.sms) return ResetIdentifier.parsePhone(text);
+    final email = ResetIdentifier.parseEmail(text);
+    if (email != null) return email;
+    // رقم كُتب في وضع البريد: نُظهره كرقم كي يعرف أن الرمز سيصل برسالة SMS.
+    final phone = ResetIdentifier.parsePhone(text);
+    if (phone != null) channel.value = ResetChannel.sms;
+    return phone;
+  }
 
   Future<void> sendCode() async {
-    if (isSending.value || resendIn.value > 0) return;
-    final login = loginController.text.trim();
-    if (!isValidLogin(login)) {
-      errors['login'] = 'enter_valid_login'.tr;
+    if (isSending.value) return;
+    final identifier = _parseLogin();
+    if (identifier == null) {
+      errors['login'] = switch (channel.value) {
+        ResetChannel.email => 'enter_valid_email'.tr,
+        ResetChannel.sms => 'reset_invalid_phone'.tr,
+      };
       return;
     }
+    if (identifier == _sentTo && resendIn.value > 0) {
+      // نفس الرقم أو البريد قبل انتهاء العدّاد: رمزه ما زال صالحاً، فنعود إليه بدل زر لا يفعل شيئاً.
+      _clearLoginError();
+      step.value = 1;
+      AppToast.show('reset_code_sent_title'.tr, 'reset_code_still_valid'.trParams({'sec': '${resendIn.value}'}));
+      return;
+    }
+    await _send(identifier);
+  }
+
+  /// «إعادة إرسال الرمز» من الخطوة الثانية.
+  Future<void> resendCode() async {
+    final identifier = _sentTo;
+    if (identifier == null || isSending.value || resendIn.value > 0) return;
+    await _send(identifier);
+  }
+
+  Future<void> _send(ResetIdentifier identifier) async {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (identifier != _sentTo) _forgetSentCode();
     errors.clear();
-    noResetChannel.value = false;
+    needsSupport.value = false;
     isSending.value = true;
     try {
-      final sent = await _authRepository.requestPasswordReset(login);
-      destination.value = sent.destination;
-      step.value = 1;
-      _startCountdown();
-      AppToast.show('reset_code_sent_title'.tr, sent.message ?? 'reset_code_sent_msg'.tr, kind: ToastKind.success);
-    } on ApiException catch (e) {
-      if (e.code == 'no_reset_channel') {
-        noResetChannel.value = true;
-        errors['login'] = e.message;
+      final sent = await _authRepository.requestPasswordReset(identifier);
+      if (isClosed) return;
+      final via = sent.channel;
+      if (via == null) {
+        _loginError(_noAccount(identifier));
         return;
       }
-      _showError(e);
+      _sentTo = identifier;
+      sentChannel.value = via;
+      destination.value = sent.destination ?? (via == identifier.channel ? identifier.value : null);
+      codeController.clear();
+      step.value = 1;
+      _startCountdown(sent.resendAfterSeconds ?? _resendSeconds);
+      AppToast.show(
+        'reset_code_sent_title'.tr,
+        (via == ResetChannel.sms ? 'reset_code_sent_sms' : 'reset_code_sent_email').tr,
+        kind: ToastKind.success,
+      );
+    } on ApiCancelledException {
+      return;
+    } on ApiException catch (e) {
+      if (!isClosed) _showError(e, identifier);
     } catch (_) {
-      AppToast.show('error'.tr, 'error_unexpected'.tr);
+      if (!isClosed) AppToast.show('error'.tr, 'error_unexpected'.tr);
     } finally {
-      isSending.value = false;
+      if (!isClosed) isSending.value = false;
     }
   }
 
-  /// بريد صحيح، أو رقم هاتف بأي صيغة يقبلها الدخول (09… · +963… · 00963…).
-  static bool isValidLogin(String value) =>
-      value.contains('@') ? _emailPattern.hasMatch(value) : AuthController.looksLikePhone(value);
+  /// رقم أو بريد جديد: رمز القديم وعدّاده لا يخصّانه.
+  void _forgetSentCode() {
+    _timer?.cancel();
+    resendIn.value = 0;
+    _sentTo = null;
+    sentChannel.value = null;
+    destination.value = null;
+    codeController.clear();
+    passwordController.clear();
+    confirmController.clear();
+  }
+
+  // ————— الخطوة الثانية —————
+
+  void onCodeChanged() => errors.remove('code');
+
+  void onPasswordChanged(String _) {
+    errors.remove('password');
+    if (_confirmError() == null) errors.remove('password_confirmation');
+  }
+
+  void onConfirmChanged(String _) {
+    if (!errors.containsKey('password_confirmation')) return;
+    final error = _confirmError();
+    error == null ? errors.remove('password_confirmation') : errors['password_confirmation'] = error;
+  }
+
+  String? _confirmError() {
+    if (confirmController.text.isEmpty) return 'confirm_password_required'.tr;
+    return confirmController.text == passwordController.text ? null : 'passwords_do_not_match'.tr;
+  }
 
   Future<void> resetPassword() async {
-    if (isResetting.value) return;
+    final identifier = _sentTo;
+    if (isResetting.value || isSending.value) return;
     final code = codeController.text.trim();
-    final password = passwordController.text;
-    errors.clear();
-    if (!_codePattern.hasMatch(code)) errors['code'] = 'reset_code_invalid'.tr;
-    final passwordError = passwordRuleError(password);
-    if (passwordError != null) errors['password'] = passwordError;
-    if (password.isNotEmpty && password != confirmController.text) {
-      errors['password_confirmation'] = 'passwords_do_not_match'.tr;
+    final passwordError = passwordRuleError(passwordController.text);
+    final confirmError = _confirmError();
+    errors.assignAll({
+      if (!_codePattern.hasMatch(code)) 'code': 'reset_code_invalid'.tr,
+      if (passwordError != null) 'password': passwordError,
+      if (confirmError != null) 'password_confirmation': confirmError,
+    });
+    if (errors.isNotEmpty) {
+      if (errors.containsKey('code')) codeErrorTick.value++;
+      return;
     }
-    if (errors.isNotEmpty) return;
+    if (identifier == null) return editLogin();
 
     FocusManager.instance.primaryFocus?.unfocus();
     isResetting.value = true;
     try {
       await _authRepository.resetPassword(
-        login: loginController.text.trim(),
+        identifier: identifier,
         code: code,
-        password: password,
+        password: passwordController.text,
         passwordConfirmation: confirmController.text,
       );
-      Get.offNamed(AppRoutes.login);
+      if (isClosed) return;
+      await _openLogin();
       AppToast.show('password_reset_done_title'.tr, 'password_reset_done_msg'.tr, kind: ToastKind.success);
     } on ApiException catch (e) {
-      _showError(e);
+      if (!isClosed) _showError(e, identifier);
     } catch (_) {
-      AppToast.show('error'.tr, 'error_unexpected'.tr);
+      if (!isClosed) AppToast.show('error'.tr, 'error_unexpected'.tr);
     } finally {
-      isResetting.value = false;
+      if (!isClosed) isResetting.value = false;
     }
+  }
+
+  /// من فتحها وهو داخل حسابه («نسيت كلمة المرور الحالية؟»): الخادم أنهى جلسته أيضاً، فتُمسح هنا أولاً
+  /// (شاشة الدخول تعيد المسجّل إلى الرئيسية).
+  Future<void> _openLogin() async {
+    if (!Get.find<TokenStorage>().isLoggedIn) {
+      unawaited(Get.offNamed<void>(AppRoutes.login));
+      return;
+    }
+    await _authRepository.clearLocalSession();
+    try {
+      await SessionRefresh.onLogout();
+      SessionRefresh.reloadAsGuest();
+    } catch (e) {
+      AppDebugLog.repo('ForgotPassword', 'cleanup after reset failed: $e');
+    }
+    AppNavigation.goToRoot(tab: 2);
+    unawaited(Get.toNamed<void>(AppRoutes.login));
   }
 
   /// نفس شرط التسجيل: 6 خانات على الأقل ([AuthController.minPasswordLength]).
@@ -126,29 +258,58 @@ class ForgotPasswordController extends GetxController {
     return null;
   }
 
-  /// يعود لتعديل الرقم أو البريد (إن كُتب خطأً).
+  /// يعود لتعديل الرقم أو البريد. العدّاد يخص الرقم السابق وحده: رقم جديد يُرسل فوراً ([sendCode]).
   void editLogin() {
+    if (isSending.value || isResetting.value) return;
     step.value = 0;
     errors.clear();
-    noResetChannel.value = false;
+    needsSupport.value = false;
   }
 
-  void _showError(ApiException e) {
-    if (e.statusCode == 429) {
-      AppToast.show('error'.tr, 'payment_error_rate_limit'.tr);
-      return;
+  // ————— الأخطاء —————
+
+  void _loginError(String message, {bool support = false}) {
+    errors['login'] = message;
+    needsSupport.value = support;
+  }
+
+  String _noAccount(ResetIdentifier id) =>
+      (id.channel == ResetChannel.sms ? 'reset_no_account_phone' : 'reset_no_account_email').tr;
+
+  void _showError(ApiException e, ResetIdentifier id) {
+    final sms = id.channel == ResetChannel.sms;
+    switch (e.code) {
+      case 'account_not_found':
+        return _loginError(_noAccount(id));
+      case 'invalid_identifier':
+        return _loginError((sms ? 'reset_invalid_phone' : 'enter_valid_email').tr);
+      // `no_reset_channel`: الخادم الأقدم، لحساب بلا بريد.
+      case 'channel_unavailable' || 'no_reset_channel':
+        return _loginError((sms ? 'reset_sms_unavailable' : 'reset_email_unavailable').tr, support: true);
     }
+    if (e.statusCode == 429) return _loginError(retryMessage(e.retryAfterSeconds));
+
     final fields = e.fieldErrors;
     if (fields != null && fields.isNotEmpty) {
-      // خطأ `email` من الخادم يخص حقل الرقم/البريد نفسه.
-      errors.addAll({for (final f in fields.entries) f.key == 'email' ? 'login' : f.key: f.value});
+      // أخطاء الرقم/البريد تظهر في الخطوتين: تحت الحقل، أو فوق الرمز مع زر التغيير.
+      const identifierKeys = {'email', 'phone', 'channel'};
+      errors.addAll({for (final f in fields.entries) identifierKeys.contains(f.key) ? 'login' : f.key: f.value});
+      if (fields.containsKey('code')) codeErrorTick.value++;
       return;
     }
-    AppToast.show('error'.tr, e.message);
+    _loginError(e.message);
   }
 
-  void _startCountdown() {
-    resendIn.value = _resendSeconds;
+  static String retryMessage(int? seconds) {
+    if (seconds == null) return 'payment_error_rate_limit'.tr;
+    final time = seconds < 60
+        ? 'duration_seconds'.trParams({'n': '$seconds'})
+        : 'duration_minutes'.trParams({'n': '${(seconds / 60).ceil()}'});
+    return 'reset_retry_in'.trParams({'time': time});
+  }
+
+  void _startCountdown(int seconds) {
+    resendIn.value = seconds;
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (resendIn.value <= 1) {

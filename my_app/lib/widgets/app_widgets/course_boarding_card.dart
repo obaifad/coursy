@@ -115,10 +115,9 @@ class _BoardingMain extends StatelessWidget {
                 Icon(courseCategoryIcon(course.categoryName, rounded: true), size: 13, color: palette.ink),
                 const SizedBox(width: 4),
                 Flexible(
-                  child: Text(
+                  child: ClippedText(
                     eyebrow,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: AppFonts.tajawal(
                       fontSize: AppTextSize.xs,
                       fontWeight: FontWeight.w700,
@@ -205,10 +204,9 @@ class _BoardingPoint extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
+        ClippedText(
           value,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: AppFonts.tajawal(
             fontSize: AppTextSize.md,
             fontWeight: FontWeight.w800,

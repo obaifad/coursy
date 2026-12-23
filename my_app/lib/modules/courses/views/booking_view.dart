@@ -8,6 +8,7 @@ import '../controllers/booking_controller.dart';
 import '../../auth/widgets/register_form_widgets.dart';
 
 import '../../../theme/app_fonts.dart';
+import '../../../widgets/clipped_text.dart';
 
 class CourseBookingView extends GetView<BookingController> {
   const CourseBookingView({super.key});
@@ -16,7 +17,7 @@ class CourseBookingView extends GetView<BookingController> {
   Widget build(BuildContext context) {
     final c = controller.course;
     return Scaffold(
-      appBar: AppBar(title: Text('booking_confirm_title'.tr)),
+      appBar: AppBar(title: ClippedText('booking_confirm_title'.tr)),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, AppLayout.scrollBottomInset(context)),
         children: [

@@ -143,7 +143,7 @@ class _StatTile extends StatelessWidget {
     }
     painter.dispose();
     if (widest <= width) {
-      return Text(stat.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: _style);
+      return ClippedText(stat.label, maxLines: 2, style: _style);
     }
     return Align(
       alignment: AlignmentDirectional.centerStart,
@@ -607,10 +607,9 @@ class _SheetPill extends StatelessWidget {
           children: [
             Icon(icon, size: 14, color: iconColor ?? _CourseHeaderSheet._violet),
             const SizedBox(width: 5),
-            Text(
+            ClippedText(
               label,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppFonts.tajawal(
                 fontSize: AppTextSize.xs,
                 fontWeight: FontWeight.w700,

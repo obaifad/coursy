@@ -73,6 +73,7 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
                 child: AppPinnedBar(
                   scrollController: c.scrollController,
                   pinOffset: _pinOffset,
+                  coverAbove: AppBrandSliverAppBar.bottomRadius,
                   // الصف 48 (مساحة لمس زر الترتيب) بدل 44: حشوة أقل بـ 2 فوقه وتحته فيبقى الشريط والتصنيفات في مكانها.
                   padding: const EdgeInsets.only(top: 6, bottom: 8),
                   child: Obx(

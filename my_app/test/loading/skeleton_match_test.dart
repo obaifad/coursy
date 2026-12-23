@@ -46,7 +46,7 @@ final _cases = <_Case>[
     'PrivateInstructorListCard',
   ),
   _Case(AppRoutes.categoryCourses, () => {'id': 3, 'name': 'البرمجة'}, 'CourseListCard'),
-  _Case(AppRoutes.instructorCourses, () => sampleInstructors().first, 'CourseCard'),
+  _Case(AppRoutes.instructorCourses, () => sampleInstructors().first, 'CourseListCard'),
   _Case(AppRoutes.favorites, () => null, 'CourseListCard'),
   _Case(AppRoutes.notifications, () => null, 'NotificationCard', matchSize: false),
   _Case(AppRoutes.instituteDetails, () => sampleInstitutes().first, 'CourseRowCard', tab: 'tab_courses'),

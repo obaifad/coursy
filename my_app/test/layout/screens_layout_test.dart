@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:my_app/modules/auth/controllers/auth_controller.dart';
+import 'package:my_app/core/utils/reset_identifier.dart';
 import 'package:my_app/modules/auth/controllers/forgot_password_controller.dart';
 import 'package:my_app/modules/auth/views/auth_views.dart';
 import 'package:my_app/modules/auth/views/register_view.dart';
@@ -23,7 +24,9 @@ import 'package:my_app/modules/notifications/controllers/notifications_controlle
 import 'package:my_app/modules/notifications/views/notifications_view.dart';
 import 'package:my_app/modules/payment/controllers/payment_controller.dart';
 import 'package:my_app/modules/payment/views/payment_view.dart';
+import 'package:my_app/modules/profile/controllers/change_password_controller.dart';
 import 'package:my_app/modules/profile/controllers/delete_account_controller.dart';
+import 'package:my_app/modules/profile/views/change_password_view.dart';
 import 'package:my_app/modules/profile/controllers/my_courses_controller.dart';
 import 'package:my_app/modules/profile/views/delete_account_view.dart';
 import 'package:my_app/modules/root/controllers/root_controller.dart';
@@ -291,6 +294,26 @@ void main() {
     );
   });
 
+  testWidgets('change-password', (tester) async {
+    allIssues.addAll(
+      await auditScene(
+        tester,
+        'change-password',
+        () => const ChangePasswordView(),
+        beforeEach: () async {
+          await registerFakes(loggedIn: true, locale: Get.locale?.languageCode ?? locale);
+          final c = Get.put(ChangePasswordController());
+          c.currentController.text = 'guess12';
+          c.passwordController.text = 'Damas2027!';
+          c.onPasswordChanged('Damas2027!');
+          c.errors['current_password'] = 'enter_current_password'.tr;
+          c.errors['password_confirmation'] = 'passwords_do_not_match'.tr;
+          c.generalError.value = 'error_unexpected'.tr;
+        },
+      ),
+    );
+  });
+
   for (final codeStep in [false, true]) {
     final name = codeStep ? 'forgot-password-code' : 'forgot-password-email';
     testWidgets(name, (tester) async {
@@ -302,8 +325,14 @@ void main() {
           beforeEach: () async {
             await registerFakes(loggedIn: false, locale: Get.locale?.languageCode ?? locale);
             final c = Get.put(ForgotPasswordController());
-            c.loginController.text = 'student.with.a.long.address@coursy.sy';
+            c.loginController.text = '0912345678';
+            c.errors['login'] = 'reset_sms_unavailable'.tr;
+            c.needsSupport.value = true;
             if (codeStep) {
+              c.sentChannel.value = ResetChannel.email;
+              c.destination.value = 's***@a-long-university-domain.edu.sy';
+              c.errors['code'] = 'reset_code_invalid'.tr;
+              c.errors['password_confirmation'] = 'passwords_do_not_match'.tr;
               c.step.value = 1;
               c.resendIn.value = 45;
             }

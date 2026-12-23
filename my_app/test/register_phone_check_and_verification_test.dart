@@ -17,6 +17,7 @@ import 'package:my_app/core/network/api_client.dart';
 import 'package:my_app/core/network/api_exception.dart';
 import 'package:my_app/core/network/json_parser.dart';
 import 'package:my_app/core/storage/token_storage.dart';
+import 'package:my_app/core/storage/verification_send_log.dart';
 import 'package:my_app/modules/auth/controllers/account_verification_controller.dart';
 import 'package:my_app/modules/auth/controllers/auth_controller.dart';
 import 'package:my_app/modules/auth/controllers/email_verification_controller.dart';
@@ -43,9 +44,12 @@ class _Server implements HttpClientAdapter {
   bool sms = false;
   bool phoneTaken = false;
   int? checkStatus;
+  int? sendStatus;
   bool offline = false;
   Completer<void>? gate;
   final requests = <RequestOptions>[];
+
+  int sends(String channel) => requests.where((r) => r.path == '/student/$channel-verification/send').length;
 
   Map<String, dynamic> get user => {
     'id': 7,
@@ -109,6 +113,7 @@ class _Server implements HttpClientAdapter {
         emailVerifiedAt = '2026-12-22T10:05:00.000000Z';
         return (200, {'message': 'ok', 'data': user});
       default:
+        if (sendStatus != null && o.path.endsWith('-verification/send')) return (sendStatus!, {'message': 'x'});
         return (200, {'message': 'ok', 'resend_after_seconds': 60});
     }
   }
@@ -314,14 +319,16 @@ void main() {
     }
 
     testWidgets('sign-up with an email: code screen without "skip", then Home', (tester) async {
-      final (_, tokens) = await register(tester, email: 'a@b.co');
+      final (server, tokens) = await register(tester, email: 'a@b.co');
+      expect(server.sends('email'), 1, reason: 'sent on opening, without a tap');
+      expect(find.text('enter_otp'), findsOneWidget);
+      expect(find.text('send_otp'), findsNothing);
 
       expect(tokens.isLoggedIn, isTrue);
       expect(Get.currentRoute, AppRoutes.accountVerification);
       expect(find.byType(EmailVerificationView), findsOneWidget);
       expect(find.byType(RootView), findsNothing);
       expect(find.text('skip_for_now'), findsNothing);
-      expect(find.text('optional_step_badge'), findsNothing);
       expect(find.text('logout'), findsOneWidget);
 
       // أي طريق آخر إلى الرئيسية أو صفحة إشعار يبقى مغلقاً.
@@ -356,22 +363,29 @@ void main() {
     });
 
     testWidgets('SMS on: the phone is verified, with email as the other way', (tester) async {
-      await register(tester, email: 'a@b.co', sms: true);
+      final (server, _) = await register(tester, email: 'a@b.co', sms: true);
       expect(find.byType(PhoneVerificationView), findsOneWidget);
+      expect(server.sends('mobile'), 1, reason: 'sent on opening, without a tap');
+      expect(server.sends('email'), 0);
+      expect(find.text('enter_otp'), findsOneWidget);
       expect(find.text('skip_for_now'), findsNothing);
       await tester.tap(find.text('verify_by_email_instead'));
       await _settle(tester);
+      expect(server.sends('email'), 1);
       expect(find.byType(EmailVerificationView), findsOneWidget);
       await _unmount(tester);
     });
 
     testWidgets('SMS on: a mistyped number is corrected here and the code goes to the new one', (tester) async {
       final (server, tokens) = await register(tester, email: 'a@b.co', sms: true);
-      int sends() => server.requests.where((r) => r.path == '/student/mobile-verification/send').length;
+      int sends() => server.sends('mobile') - 1; // الأول أُرسل عند الفتح للرقم الخاطئ.
 
       Future<void> submit(String number, String password) async {
-        await tester.enterText(find.byType(TextField).at(0), number);
-        await tester.enterText(find.byType(TextField).at(1), password);
+        // خلف الورقة حقل الرمز (الشاشة أرسلته عند الفتح): حقلا الورقة هما الأخيران.
+        final fields = find.byType(TextField);
+        final count = fields.evaluate().length;
+        await tester.enterText(fields.at(count - 2), number);
+        await tester.enterText(fields.at(count - 1), password);
         await tester.tap(find.text('save_and_send_code'));
         await _settle(tester);
       }
@@ -415,6 +429,71 @@ void main() {
       expect(Get.currentRoute, AppRoutes.accountVerification);
       expect(find.byType(EmailVerificationView), findsOneWidget);
       expect(find.byType(RootView), findsNothing);
+      await _unmount(tester);
+    });
+
+    for (final sms in [true, false]) {
+      final channel = sms ? 'mobile' : 'email';
+      testWidgets('$channel: reopened while the code is valid shows its field, no second code', (tester) async {
+        _phoneScreen(tester);
+        Future<_Server> reopen() async {
+          late _Server server;
+          await tester.runAsync(() async {
+            final (s, tokens) = await _setup();
+            server = s
+              ..email = 'a@b.co'
+              ..sms = sms;
+            await tokens.saveSession(token: 't', phone: '0933123456', studentId: 7, verificationRequired: true);
+          });
+          await tester.pumpWidget(
+            GetMaterialApp(key: UniqueKey(), getPages: AppPages.pages, initialRoute: AppRoutes.accountVerification),
+          );
+          await _settle(tester);
+          return server;
+        }
+
+        Future<void> sentAgo(Duration age) async {
+          await tester.runAsync(
+            () => VerificationSendLog.record(
+              sms ? 'phone' : 'email',
+              sms ? '0933123456' : 'a@b.co',
+              now: DateTime.now().subtract(age),
+              resendAfterSeconds: 60,
+            ),
+          );
+        }
+
+        await sentAgo(const Duration(minutes: 3));
+        final recent = await reopen();
+        expect(recent.sends(channel), 0);
+        expect(find.text('enter_otp'), findsOneWidget);
+        await _unmount(tester);
+
+        await sentAgo(const Duration(minutes: 11));
+        final expired = await reopen();
+        expect(expired.sends(channel), 1);
+        await _unmount(tester);
+      });
+    }
+
+    testWidgets('a code that could not be sent: the reason and a button to try again', (tester) async {
+      _phoneScreen(tester);
+      late _Server server;
+      await tester.runAsync(() async {
+        final (s, tokens) = await _setup();
+        server = s
+          ..email = 'a@b.co'
+          ..sendStatus = 503;
+        await tokens.saveSession(token: 't', studentId: 7, verificationRequired: true);
+      });
+      await tester.pumpWidget(GetMaterialApp(getPages: AppPages.pages, initialRoute: AppRoutes.accountVerification));
+      await _settle(tester);
+      expect(find.text('email_code_send_failed'), findsOneWidget);
+      server.sendStatus = null;
+      await tester.tap(find.text('send_otp'));
+      await _settle(tester);
+      expect(server.sends('email'), 2);
+      expect(find.text('enter_otp'), findsOneWidget);
       await _unmount(tester);
     });
 

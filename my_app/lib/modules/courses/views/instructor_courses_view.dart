@@ -11,6 +11,7 @@ import '../controllers/instructor_courses_controller.dart';
 import '../../../core/locale/plural.dart';
 
 import '../../../theme/app_fonts.dart';
+import '../../../widgets/clipped_text.dart';
 
 class InstructorCoursesView extends GetView<InstructorCoursesController> {
   const InstructorCoursesView({super.key});
@@ -22,10 +23,9 @@ class InstructorCoursesView extends GetView<InstructorCoursesController> {
       final courses = controller.courses.toList(growable: false);
       return Scaffold(
         appBar: AppBar(
-          title: Text(
+          title: ClippedText(
             'instructor_courses_title'.trParams({'name': controller.instructorName.value}),
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
         // بطاقة المدرّس معروفة من الانتقال: تظهر فوراً، والهيكل مكان الشبكة فقط (كان يغطي الصفحة كلها ثم تنزل
@@ -37,7 +37,7 @@ class InstructorCoursesView extends GetView<InstructorCoursesController> {
             slivers: [
               SliverToBoxAdapter(child: _InstructorHeader(controller: controller)),
               if (controller.isLoading.value)
-                AppSliverGridSkeleton(
+                AppSliverCourseListSkeleton(
                   padding: EdgeInsets.fromLTRB(
                     AppLayout.horizontalPage(context),
                     8,
@@ -63,12 +63,12 @@ class InstructorCoursesView extends GetView<InstructorCoursesController> {
                     AppLayout.horizontalPage(context),
                     8,
                   ),
-                  sliver: SliverGrid.builder(
-                    gridDelegate: AppGridLayouts.courseGridFor(context),
+                  sliver: SliverList.separated(
                     itemCount: courses.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (_, i) {
                       final course = courses[i];
-                      return CourseCard(
+                      return CourseListCard(
                         course: course,
                         onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: course),
                       );
@@ -141,10 +141,9 @@ class _InstructorHeader extends StatelessWidget {
                 ),
                 if (controller.bio.value != null && controller.bio.value!.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(
+                  ClippedText(
                     controller.bio.value!,
                     maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.85),
                       height: 1.4,
@@ -163,14 +162,13 @@ class _InstructorHeader extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
-                      child: Text(
+                      child: ClippedText(
                         pluralTr(
                           'instructor_courses_count',
                           controller.isLoading.value ? 12 : controller.totalCourses.value,
                         ),
                         // سطر واحد: رقم الهيكل كان ينكسر لسطرين على 320 dp ×1.3 فيختلف ارتفاع البطاقة.
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,

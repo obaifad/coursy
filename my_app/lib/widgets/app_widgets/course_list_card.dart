@@ -1,8 +1,8 @@
 part of '../app_widgets.dart';
 
-/// بطاقة الدورة الأفقية لصفحة «كل الدورات»: بيضاء بحافة رفيعة وظل خفيف، الصورة مربعة واضحة في جهة
-/// البداية (يمين بالعربية) بلا أي طبقة فوقها، وفي الجهة الأخرى: كبسولة التصنيف والمستوى مع القلب، العنوان
-/// (سطران)، المعهد بشعاره وشارة التوثيق، ثم المدة والتقييم وكبسولة السعر. أيقونة كتاب باهتة جداً في الزاوية.
+/// بطاقة الدورة الأفقية (كل الدورات، التصنيفات، المفضلة): لوحة بلون المادة ورمزها بكامل الارتفاع في جهة
+/// البداية ([CourseSubjectTile]) — ملصقات الدورات العريضة لا تُقرأ بهذا الحجم، وتظهر كاملة في صفحة الدورة.
+/// وفي الجهة الأخرى: التصنيف بلون المادة مع القلب، العنوان، المعهد، ثم موعد البدء والجلسات والسعر.
 class CourseListCard extends StatelessWidget {
   const CourseListCard({super.key, required this.course, this.onTap, this.onFavoritePressed});
 
@@ -12,11 +12,12 @@ class CourseListCard extends StatelessWidget {
   /// بديل لتبديل المفضلة الافتراضي (صفحة المفضلة: إزالة مع تلاشٍ وتراجع).
   final Future<void> Function()? onFavoritePressed;
 
-  static const double thumbSize = 104;
+  static const double tileWidth = 80;
+  static const double minHeight = 128;
   static const double padding = 12;
 
   /// موضع مساحة لمس القلب (48×48) من أعلى البطاقة ونهايتها: مركزه في منتصف مكانه بصف التصنيف (28×26).
-  static const double heartTop = padding + 13 - CourseFavoriteButton.tapTarget / 2;
+  static const double heartTop = 0;
   static const double heartEnd = padding + 14 - CourseFavoriteButton.tapTarget / 2;
 
   static const Color pageBackground = Color(0xFFF6F6FB);
@@ -32,18 +33,20 @@ class CourseListCard extends StatelessWidget {
   ];
 
   static final BorderRadius _radius = BorderRadius.circular(AppRadius.md);
-  static final BorderRadius _thumbRadius = BorderRadius.circular(AppRadius.sm);
 
   @override
   Widget build(BuildContext context) {
     return CoursePosterHero(
       courseId: course.id,
       onTap: onTap,
+      crossfade: true,
       builder: (context, onTap, poster) => _build(context, onTap, poster),
     );
   }
 
   Widget _build(BuildContext context, VoidCallback? onTap, Widget Function(Widget, String?) poster) {
+    final subject = courseSubject(course);
+    final colors = courseSubjectColors(subject);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -61,36 +64,28 @@ class CourseListCard extends StatelessWidget {
             highlightColor: violet.withValues(alpha: 0.04),
             child: Stack(
               children: [
-                // لمسة تعليمية باهتة في زاوية النهاية السفلية، خلف المحتوى.
-                const PositionedDirectional(
-                  end: -8,
-                  bottom: -12,
-                  child: IgnorePointer(
-                    child: ExcludeSemantics(child: Icon(Icons.menu_book_rounded, size: 70, color: Color(0x0F6C63FF))),
-                  ),
-                ),
-                // النصوص وحدها تحدد ارتفاع البطاقة (لا أقل من [thumbSize])، والصورة مثبّتة من الأعلى والأسفل فتمتد
-                // بطول عمود النصوص تماماً. لا تدخل في IntrinsicHeight — صورة الشبكة فيها LayoutBuilder وFlutter يرفض
-                // قياسها مسبقاً؛ IntrinsicHeight حول النصوص فقط (كي ينزل صف المدة والسعر إلى أسفل العمود).
+                // النصوص وحدها تحدد ارتفاع البطاقة، واللوحة مثبّتة من الأعلى والأسفل فتمتد بطولها.
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(padding + thumbSize + 12, padding, padding, padding),
+                  padding: const EdgeInsetsDirectional.fromSTEB(tileWidth + padding, 10, padding, 10),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: thumbSize),
-                    child: IntrinsicHeight(child: _ListCardContent(course: course)),
+                    constraints: const BoxConstraints(minHeight: minHeight - 20),
+                    child: IntrinsicHeight(
+                      child: _ListCardContent(course: course, accent: colors.dark),
+                    ),
                   ),
                 ),
                 PositionedDirectional(
-                  top: padding,
-                  bottom: padding,
-                  start: padding,
-                  width: thumbSize,
+                  top: 0,
+                  bottom: 0,
+                  start: 0,
+                  width: tileWidth,
                   child: poster(
-                    _CourseCardImage(course: course, borderRadius: _thumbRadius, fallbackSize: 28),
+                    CourseSubjectTile(subject: subject, category: course.categoryName),
                     course.resolvedImageUrl,
                   ),
                 ),
                 // القلب هنا لا داخل صف التصنيف: Flutter لا يقبل اللمس خارج حدود الأب، فكان 48 مرسوماً داخل مكان
-                // 28×26 يستقبل اللمس — والضغطة على حافته تفتح الدورة. مركزه في مكانه السابق تماماً.
+                // 28×26 يستقبل اللمس — والضغطة على حافته تفتح الدورة. مركزه بمحاذاة سطر التصنيف.
                 PositionedDirectional(
                   top: heartTop,
                   end: heartEnd,
@@ -111,13 +106,13 @@ class CourseListCard extends StatelessWidget {
 }
 
 class _ListCardContent extends StatelessWidget {
-  const _ListCardContent({required this.course});
+  const _ListCardContent({required this.course, required this.accent});
 
   final CourseModel course;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    // التصنيف وحده في الكبسولة (المستوى في صف المدة): لا قصّ في منتصف كلمة مثل «High school diploma · Be…».
     final eyebrow = course.categoryName?.trim() ?? '';
     final institute = course.institute.trim();
 
@@ -134,14 +129,23 @@ class _ListCardContent extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: eyebrow.isEmpty ? const SizedBox.shrink() : _ListPill(text: eyebrow),
+                    child: ClippedText(
+                      eyebrow,
+                      maxLines: 1,
+                      style: AppFonts.tajawal(
+                        fontSize: AppTextSize.xs,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                        color: accent,
+                      ),
+                    ),
                   ),
                 ),
                 // مكان القلب فقط؛ القلب نفسه على مستوى البطاقة (انظر [CourseListCard.heartTop]).
                 const SizedBox(width: 28, height: 26),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             BidiText(
               course.title,
               maxLines: 2,
@@ -156,36 +160,16 @@ class _ListCardContent extends StatelessWidget {
             if (institute.isNotEmpty) ...[const SizedBox(height: 4), _ListInstituteRow(course: course)],
           ],
         ),
-        const SizedBox(height: 8),
-        _ListFooter(course: course),
-      ],
-    );
-  }
-}
-
-class _ListPill extends StatelessWidget {
-  const _ListPill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: CourseListCard.lavender, borderRadius: AppCorners.full),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppFonts.tajawal(
-            fontSize: AppTextSize.xs,
-            fontWeight: FontWeight.w700,
-            height: 1.3,
-            color: CourseListCard.violet,
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: SizedBox(
+            height: 1,
+            width: double.infinity,
+            child: ColoredBox(color: Color(0xFFEFEEF7)),
           ),
         ),
-      ),
+        _ListFooter(course: course),
+      ],
     );
   }
 }
@@ -237,86 +221,113 @@ class _ListInstituteRow extends StatelessWidget {
   }
 }
 
-/// «📅 26 أسبوعاً · مبتدئ  ★ 4.5» في جهة البداية، وكبسولة السعر في جهة النهاية. بلا تقييم: لا شيء عنه
-/// (كانت «· بلا تقييم» تزاحم كبسولة السعر).
+/// موعد البدء والجلسات (أو المدة) في جهة البداية، والسعر في جهة النهاية. ما لا يُعرف لا يظهر.
 class _ListFooter extends StatelessWidget {
   const _ListFooter({required this.course});
 
   final CourseModel course;
 
+  static const double _priceMaxWidth = 100;
+  static const Color _freeInk = Color(0xFF12804A);
+
+  String? get _date {
+    final day = course.startDayMonth;
+    if (day == null) return null;
+    final start = JsonHelpers.tryParseDateOnly(course.startDate)!;
+    final now = DateTime.now();
+    return start.isBefore(DateTime(now.year, now.month, now.day)) ? 'card_started'.trParams({'date': day}) : day;
+  }
+
+  String? get _length {
+    final sessions = course.sessionsCount ?? 0;
+    if (sessions > 0) return pluralTr('sessions_unit', sessions);
+    final weeks = course.durationWeeks;
+    if (weeks != null) return pluralTr('card_weeks', weeks);
+    final duration = course.duration;
+    return duration.isEmpty || duration == '—' ? null : duration;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final weeks = course.durationWeeks;
-    final duration = weeks != null ? pluralTr('card_weeks', weeks) : (course.duration == '—' ? '' : course.duration);
-    final level = (course.levelCode ?? '').trim().isEmpty ? '' : course.level.trim();
-    final meta = [duration, level].where((p) => p.isNotEmpty).join(' · ');
-    final style = AppFonts.tajawal(
-      fontSize: AppTextSize.xs,
-      fontWeight: FontWeight.w600,
-      height: 1.2,
-      color: CourseListCard.muted,
-    );
+    final date = _date;
+    final length = _length;
+    final hasLevel = (course.levelCode ?? '').trim().isNotEmpty;
     return Row(
       children: [
         Expanded(
-          child: Row(
+          child: Wrap(
+            spacing: 7,
+            runSpacing: 3,
             children: [
-              if (meta.isNotEmpty) ...[
-                const Icon(Icons.calendar_today_rounded, size: 13, color: CourseListCard.muted),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+              if (date != null) _ListMeta(icon: Icons.calendar_today_rounded, text: date),
+              if (length != null) _ListMeta(icon: Icons.menu_book_rounded, text: length),
+              // المستوى أقل ما يفيد: فقط حين لا موعد ولا مدة.
+              if (date == null && length == null && hasLevel)
+                _ListMeta(icon: Icons.signal_cellular_alt_rounded, text: course.level.trim()),
+              if (course.hasRating)
+                _ListMeta(
+                  icon: Icons.star_rounded,
+                  iconColor: AppColors.ratingStar,
+                  text: course.rating.toStringAsFixed(1),
                 ),
-              ],
-              if (course.hasRating) ...[
-                if (meta.isNotEmpty) const SizedBox(width: 8),
-                const Icon(Icons.star_rounded, size: 13, color: AppColors.ratingStar),
-                const SizedBox(width: 2),
-                Text(course.rating.toStringAsFixed(1), textDirection: TextDirection.ltr, style: style),
-              ],
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        // يصغر الخط إن ضاق المكان («Price coming soon» طويلة) بدل أن يزاحم المدة.
-        Flexible(child: _ListPricePill(course: course)),
+        const SizedBox(width: 6),
+        // يصغر الخط إن ضاق المكان («Price coming soon» طويلة) بدل أن يزاحم الموعد.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _priceMaxWidth),
+          child: FittedBox(fit: BoxFit.scaleDown, child: _price()),
+        ),
       ],
+    );
+  }
+
+  Widget _price() {
+    final price = course.price.trim();
+    final onRequest = !course.isFree && price.split(RegExp(r'\s+')).first == '—';
+    return Text(
+      onRequest ? 'price_on_request'.tr : price,
+      maxLines: 1,
+      style: AppFonts.tajawal(
+        fontSize: onRequest ? AppTextSize.xs : AppTextSize.md,
+        fontWeight: onRequest ? FontWeight.w700 : FontWeight.w900,
+        height: 1.3,
+        color: course.isFree
+            ? _freeInk
+            : onRequest
+            ? CourseListCard.muted
+            : AppColors.primaryInk,
+      ),
     );
   }
 }
 
-class _ListPricePill extends StatelessWidget {
-  const _ListPricePill({required this.course});
+class _ListMeta extends StatelessWidget {
+  const _ListMeta({required this.icon, required this.text, this.iconColor = CourseListCard.muted});
 
-  final CourseModel course;
-
-  static const Color _slate = Color(0xFFEDEEF4);
-  static const Color _freeBg = Color(0xFFE8F8F0);
-  static const Color _freeInk = Color(0xFF12804A);
+  final IconData icon;
+  final Color iconColor;
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final parts = course.price.trim().split(RegExp(r'\s+'));
-    final amount = parts.first;
-    final onRequest = !course.isFree && amount == '—';
-    final (Color bg, Color fg, String text) = course.isFree
-        ? (_freeBg, _freeInk, course.price)
-        : onRequest
-        ? (_slate, CourseListCard.ink, 'price_on_request'.tr)
-        : (CourseListCard.lavender, CourseListCard.ink, course.price.trim());
-    return DecoratedBox(
-      decoration: BoxDecoration(color: bg, borderRadius: AppCorners.full),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            text,
-            maxLines: 1,
-            style: AppFonts.tajawal(fontSize: AppTextSize.xs, fontWeight: FontWeight.w800, height: 1.3, color: fg),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 12, color: iconColor),
+      const SizedBox(width: 3),
+      Flexible(
+        child: ClippedText(
+          text,
+          maxLines: 1,
+          style: AppFonts.tajawal(
+            fontSize: AppTextSize.xs,
+            fontWeight: FontWeight.w700,
+            height: 1.3,
+            color: CourseListCard.muted,
           ),
         ),
       ),
-    );
-  }
+    ],
+  );
 }

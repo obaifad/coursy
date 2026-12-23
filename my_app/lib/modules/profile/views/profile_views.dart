@@ -35,6 +35,7 @@ import '../../../widgets/interest_picker_sheet.dart';
 import '../../../widgets/app_widgets.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/locale/plural.dart';
+import '../../../widgets/clipped_text.dart';
 
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
@@ -371,7 +372,7 @@ class EditProfileView extends GetView<ProfileController> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: Text('profile_edit'.tr),
+        title: ClippedText('profile_edit'.tr),
         centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -625,7 +626,7 @@ class _InterestsControl extends GetView<ProfileController> {
                   children: [
                     Text('interests_optional'.tr, style: AppTypography.filterSectionLabel()),
                     const SizedBox(height: 2),
-                    Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.cardSubtitle()),
+                    ClippedText(summary, maxLines: 1, style: AppTypography.cardSubtitle()),
                   ],
                 ),
               ),
@@ -795,10 +796,9 @@ class _AccountRow extends StatelessWidget {
             children: [
               Text(label, style: AppTypography.caption()),
               const SizedBox(height: 2),
-              Text(
+              ClippedText(
                 value,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 textDirection: ltrValue ? TextDirection.ltr : null,
                 style: AppFonts.tajawal(
                   fontSize: AppTextSize.md,
@@ -993,7 +993,7 @@ class SettingsView extends GetView<LocaleController> {
     return Obx(() {
       final _ = localeRebuildToken;
       return Scaffold(
-        appBar: AppBar(title: Text('settings'.tr)),
+        appBar: AppBar(title: ClippedText('settings'.tr)),
         body: AppMaxWidth(
           child: ListView(
             // آخر صف («حذف الحساب») لا يختفي خلف شريط التنقّل (Android 15+ يرسم التطبيق حتى حافة الشاشة).
@@ -1085,7 +1085,18 @@ class SettingsView extends GetView<LocaleController> {
                 ),
               ),
               if (Get.find<TokenStorage>().isLoggedIn) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                SoftCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    shape: SoftCard.shape,
+                    leading: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
+                    title: Text('change_password'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
+                    onTap: () => Get.toNamed(AppRoutes.changePassword),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 SoftCard(
                   padding: EdgeInsets.zero,
                   child: ListTile(
@@ -1117,7 +1128,7 @@ class _SettingsDocumentView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: ClippedText(title)),
       body: AppMaxWidth(
         child: ListView(
           padding: EdgeInsets.fromLTRB(20, 20, 20, AppLayout.scrollBottomInset(context)),

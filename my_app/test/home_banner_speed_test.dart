@@ -202,6 +202,8 @@ void main() {
     });
 
     testWidgets('the placeholder is exactly as tall as the carousel it stands for', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       Get.locale = const Locale('ar');
       late double placeholder;
       late double carousel;

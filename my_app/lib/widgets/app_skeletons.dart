@@ -6,6 +6,7 @@ import '../theme/app_fonts.dart';
 import '../core/models/app_models.dart';
 import 'app_widgets.dart';
 import 'design_system.dart';
+import 'clipped_text.dart';
 
 class AppHomeSkeleton extends StatelessWidget {
   const AppHomeSkeleton({super.key, this.banner, this.gapBelowBanner = 22, this.categories});
@@ -224,14 +225,14 @@ class AppSliverCourseListSkeleton extends StatelessWidget {
 
   static final CourseModel _placeholder = CourseModel.fromJson({
     'id': 0,
-    'title_ar': 'دورة تدريبية بعنوان من سطرين',
-    'title_en': 'A training course with a two-line title',
-    'price': '100000',
+    'title_ar': 'اسم المادة مع اسم المدرّس الكامل - دورة مكثفة بكالوريا علمي وأدبي',
+    'title_en': 'Subject name with the full teacher name - Scientific Baccalaureate Intensive',
+    'price': '7500',
     'category': {'id': 0, 'name_ar': 'التصنيف', 'name_en': 'Category'},
     'level': 'beginner',
     'institute_name': 'Institute name',
-    'start_date': '2026-10-22',
-    'end_date': '2026-12-17',
+    'start_date': '2099-04-17',
+    'sessions_count': 10,
   });
 
   @override
@@ -564,7 +565,7 @@ class _SkeletonCourseCard extends StatelessWidget {
                   height: layout.titleHeight,
                   child: const Align(
                     alignment: AlignmentDirectional.topStart,
-                    child: Text('Course title placeholder', maxLines: 2, overflow: TextOverflow.ellipsis),
+                    child: ClippedText('Course title placeholder', maxLines: 2),
                   ),
                 ),
                 SizedBox(height: layout.gapAfterTitle),
@@ -796,13 +797,13 @@ class _SkeletonInstituteMiniCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            height: 88,
+            height: InstituteMiniCard.coverHeight,
             decoration: const BoxDecoration(
               color: AppColors.primary,
               borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
             ),
           ),
-          const Padding(padding: EdgeInsets.all(12), child: _SkeletonTextBlock(width: 150)),
+          const Padding(padding: EdgeInsets.all(14), child: Text('Primary placeholder', maxLines: 1)),
         ],
       ),
     );

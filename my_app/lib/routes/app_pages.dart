@@ -10,6 +10,8 @@ import '../modules/auth/views/register_view.dart';
 import '../modules/auth/views/phone_verification_view.dart';
 import '../modules/auth/views/email_verification_view.dart';
 import '../modules/auth/controllers/email_verification_controller.dart';
+import '../modules/profile/controllers/change_password_controller.dart';
+import '../modules/profile/views/change_password_view.dart';
 import '../modules/courses/controllers/course_details_controller.dart';
 import '../modules/courses/controllers/booking_controller.dart';
 import '../modules/courses/controllers/category_courses_controller.dart';
@@ -188,6 +190,11 @@ class AppPages {
       name: AppRoutes.payment,
       page: () => const PaymentView(),
       binding: BindingsBuilder(() => Get.lazyPut<PaymentController>(() => PaymentController())),
+    ),
+    GetPage(
+      name: AppRoutes.changePassword,
+      page: () => const ChangePasswordView(),
+      binding: BindingsBuilder(() => Get.lazyPut<ChangePasswordController>(() => ChangePasswordController())),
     ),
     GetPage(
       name: AppRoutes.deleteAccount,

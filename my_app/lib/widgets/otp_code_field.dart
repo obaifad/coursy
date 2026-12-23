@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/utils/reset_identifier.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
 
@@ -22,6 +23,7 @@ class OtpCodeField extends StatefulWidget {
     this.enabled = true,
     this.autofocus = true,
     this.semanticsLabel,
+    this.grouped = false,
   });
 
   final TextEditingController controller;
@@ -32,6 +34,9 @@ class OtpCodeField extends StatefulWidget {
   final bool enabled;
   final bool autofocus;
   final String? semanticsLabel;
+
+  /// خانات بيضاء أطول، مقسومة نصفين (3 + 3) — شاشة تأكيد الرقم.
+  final bool grouped;
 
   @override
   State<OtpCodeField> createState() => _OtpCodeFieldState();
@@ -79,6 +84,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> with SingleTickerProviderSt
                   focused: widget.focusNode.hasFocus,
                   hasError: widget.hasError,
                   enabled: widget.enabled,
+                  grouped: widget.grouped,
                 ),
               ),
               // الحقل الحقيقي فوق الخانات وشفاف: الضغط على أي خانة يفتح لوحة الأرقام.
@@ -94,6 +100,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> with SingleTickerProviderSt
                     textInputAction: TextInputAction.done,
                     autofillHints: const [AutofillHints.oneTimeCode],
                     inputFormatters: [
+                      const AsciiDigitsFormatter(),
                       FilteringTextInputFormatter.digitsOnly,
                       LengthLimitingTextInputFormatter(widget.length),
                     ],
@@ -118,6 +125,7 @@ class _Boxes extends StatelessWidget {
     required this.focused,
     required this.hasError,
     required this.enabled,
+    required this.grouped,
   });
 
   final String text;
@@ -125,6 +133,7 @@ class _Boxes extends StatelessWidget {
   final bool focused;
   final bool hasError;
   final bool enabled;
+  final bool grouped;
 
   @override
   Widget build(BuildContext context) {
@@ -133,18 +142,20 @@ class _Boxes extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 8.0;
-        final boxWidth = ((constraints.maxWidth - gap * (length - 1)) / length).clamp(36.0, 54.0);
+        final split = grouped ? 8.0 : 0.0;
+        final boxWidth = ((constraints.maxWidth - gap * (length - 1) - split) / length).clamp(30.0, 54.0);
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (var i = 0; i < length; i++) ...[
-              if (i > 0) const SizedBox(width: gap),
+              if (i > 0) SizedBox(width: i == length ~/ 2 ? gap + split : gap),
               _Box(
                 width: boxWidth,
                 digit: i < text.length ? text[i] : '',
                 isActive: focused && enabled && i == active,
                 hasError: hasError,
                 enabled: enabled,
+                grouped: grouped,
               ),
             ],
           ],
@@ -161,6 +172,7 @@ class _Box extends StatelessWidget {
     required this.isActive,
     required this.hasError,
     required this.enabled,
+    required this.grouped,
   });
 
   final double width;
@@ -168,6 +180,7 @@ class _Box extends StatelessWidget {
   final bool isActive;
   final bool hasError;
   final bool enabled;
+  final bool grouped;
 
   @override
   Widget build(BuildContext context) {
@@ -184,29 +197,31 @@ class _Box extends StatelessWidget {
       border = AppColors.primary.withValues(alpha: 0.45);
       borderWidth = 1.4;
     } else {
-      border = AppColors.borderNeutral;
+      border = grouped ? AppColors.primary.withValues(alpha: 0.3) : AppColors.borderNeutral;
       borderWidth = 1.2;
     }
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       width: width,
-      height: width * 1.18,
+      height: width * (grouped ? 1.25 : 1.18),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: hasError
             ? AppColors.dangerSoft.withValues(alpha: 0.5)
-            : (isActive ? AppColors.card : AppColors.surfaceSoft),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+            : (isActive || grouped ? AppColors.card : AppColors.surfaceSoft),
+        borderRadius: BorderRadius.circular(grouped ? AppRadius.md : AppRadius.sm),
         border: Border.all(color: border, width: borderWidth),
         boxShadow: isActive && !hasError
             ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.16), blurRadius: 10, offset: const Offset(0, 4))]
+            : grouped
+            ? const [BoxShadow(color: AppColors.shadowSoft, blurRadius: 12, offset: Offset(0, 5))]
             : const [],
       ),
       child: Text(
         digit,
         style: AppFonts.tajawal(
-          fontSize: AppTextSize.xxl,
+          fontSize: grouped ? AppTextSize.display : AppTextSize.xxl,
           fontWeight: FontWeight.w800,
           color: enabled ? AppColors.textPrimary : AppColors.textHint,
         ),

@@ -1,13 +1,15 @@
 part of '../design_system.dart';
 
-/// بطاقة معهد في القائمة الأفقية للرئيسية: غلاف بنفسجي (أو صورة الغلاف) وشريط أبيض، بعرض ثابت.
+/// بطاقة معهد في القائمة الأفقية للرئيسية: صورة الغلاف وشريط أبيض، بعرض ثابت.
 class InstituteMiniCard extends StatelessWidget {
   const InstituteMiniCard({super.key, required this.institute, this.onTap});
 
   final InstituteModel institute;
   final VoidCallback? onTap;
 
-  static const double width = 264;
+  static const double width = 300;
+
+  static double get coverHeight => _InstituteHeroCard.coverHeightFor(width);
 
   /// ارتفاع القائمة الأفقية (يتبع تكبير الخط).
   static double railHeight(BuildContext context) => _InstituteHeroCard.heightFor(width, context);
@@ -126,8 +128,9 @@ class _InstituteRowThumb extends StatelessWidget {
   }
 }
 
-/// غلاف بنفسجي (أو صورة غلاف المعهد) عليه الشارات والشعار والاسم والمدينة،
-/// وتحته شريط أبيض: التقييم وعدد الدورات وزر «عرض الملف». الضغط في أي مكان يفتح المعهد.
+/// صورة الغلاف كاملة (أو خلفية الهوية وعليها الاسم)، فوقها شارة الاعتماد والتقييم إن وُجد،
+/// وتحتها شريط أبيض: المدينة وعدد الدورات وزر «عرض الملف». الشعار يتداخل مع حافة الصورة.
+/// الاسم لا يُكتب فوق صورة الغلاف: هو مطبوع عليها. الضغط في أي مكان يفتح المعهد.
 class _InstituteHeroCard extends StatelessWidget {
   const _InstituteHeroCard({required this.institute, this.onTap});
 
@@ -135,8 +138,10 @@ class _InstituteHeroCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   static const double _radius = AppRadius.md;
+  static const double _logoSize = 48;
+  static const double _logoOverlap = 16;
 
-  static double coverHeightFor(double width) => (width * 0.5).clamp(124.0, 156.0);
+  static double coverHeightFor(double width) => (width * 0.6).roundToDouble();
 
   static double footerHeightFor(BuildContext context) => 24 + 34 * CourseCardMetrics.textScaleOf(context);
 
@@ -144,9 +149,11 @@ class _InstituteHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final logo = institute.resolvedLogoUrl;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        final coverHeight = coverHeightFor(width);
         return Container(
           height: heightFor(width, context),
           decoration: BoxDecoration(
@@ -160,17 +167,44 @@ class _InstituteHeroCard extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_radius)),
             child: InkWell(
               onTap: onTap,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Stack(
                 children: [
-                  SizedBox(
-                    height: coverHeightFor(width),
-                    child: _InstituteHeroCover(institute: institute),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: coverHeight,
+                        child: _InstituteHeroCover(institute: institute),
+                      ),
+                      SizedBox(
+                        height: footerHeightFor(context),
+                        child: _InstituteHeroFooter(
+                          institute: institute,
+                          onTap: onTap,
+                          startInset: logo == null ? 14 : 12 + _logoSize + 8,
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(
-                    height: footerHeightFor(context),
-                    child: _InstituteHeroFooter(institute: institute, onTap: onTap),
-                  ),
+                  if (logo != null)
+                    PositionedDirectional(
+                      top: coverHeight - _logoOverlap,
+                      start: 12,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                            boxShadow: const [BoxShadow(color: Color(0x24000000), blurRadius: 8, offset: Offset(0, 2))],
+                          ),
+                          child: _InstituteLogoBox(
+                            imageUrl: logo,
+                            size: _logoSize,
+                            borderRadius: AppRadius.sm,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -189,125 +223,45 @@ class _InstituteHeroCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = institute.resolvedCoverImageUrl;
-    final logo = institute.resolvedLogoUrl;
-    final city = institute.city.trim();
-    final topRated = institute.rating >= 4.5;
+    final brand = _InstituteBrandCover(name: institute.name);
 
     return Stack(
       fit: StackFit.expand,
       children: [
         if (cover != null)
-          AppNetworkImage(url: cover, fit: BoxFit.cover, ignorePointer: true)
-        else ...[
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.primaryDark, AppColors.primary, AppColors.primaryLight],
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-              ),
-            ),
-          ),
-          const BrandBannerPattern(),
-          PositionedDirectional(top: -40, end: -30, child: _GlowCircle(size: 130, alpha: 0.12)),
-          PositionedDirectional(bottom: -50, start: 40, child: _GlowCircle(size: 110, alpha: 0.08)),
-        ],
-        // تعتيم سفلي ليبقى النص الأبيض مقروءاً فوق صورة الغلاف.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.black.withValues(alpha: cover != null ? 0.15 : 0),
-                Colors.black.withValues(alpha: cover != null ? 0.6 : 0.12),
-              ],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          Semantics(
+            label: institute.name,
+            child: AppNetworkImage(url: cover, fit: BoxFit.cover, ignorePointer: true, errorWidget: brand),
+          )
+        else
+          brand,
+        // تعتيم خفيف وموحّد: يفصل الأغلفة البيضاء عن الشريط الأبيض تحتها.
+        if (cover != null) const IgnorePointer(child: ColoredBox(color: Color(0x1F000000))),
+        PositionedDirectional(
+          top: 12,
+          start: 12,
+          end: 12,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  if (institute.isVerified)
-                    _CoverChip(
-                      icon: Icons.verified_rounded,
-                      label: 'institute_verified_badge'.tr,
-                      background: Colors.white.withValues(alpha: 0.2),
-                      foreground: Colors.white,
-                    ),
-                  const Spacer(),
-                  if (topRated)
-                    _CoverChip(
-                      icon: Icons.verified_user_rounded,
-                      label: 'institute_top_rated_badge'.tr,
-                      background: const Color(0xFFFFC94D),
-                      foreground: const Color(0xFF4A2A00),
-                    ),
-                ],
-              ),
-              const Spacer(),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (logo != null) ...[
-                    _InstituteLogoBox(
-                      imageUrl: logo,
-                      size: 42,
-                      borderRadius: AppRadius.sm,
-                      border: Border.all(color: Colors.white, width: 2),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        BidiText(
-                          institute.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.tajawal(
-                            fontSize: AppTextSize.lg,
-                            fontWeight: FontWeight.w800,
-                            height: 1.25,
-                            color: Colors.white,
-                          ),
-                        ),
-                        if (city.isNotEmpty || institute.isVerified) ...[
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              const Icon(Icons.location_on_rounded, size: 13, color: Colors.white70),
-                              const SizedBox(width: 3),
-                              Flexible(
-                                child: BidiText(
-                                  city,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppFonts.tajawal(
-                                    fontSize: AppTextSize.xs,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.white.withValues(alpha: 0.92),
-                                  ),
-                                ),
-                              ),
-                              if (institute.isVerified) ...[
-                                const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF7CC4FF)),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+              if (institute.isVerified)
+                Flexible(
+                  child: _CoverChip(
+                    icon: Icons.verified_rounded,
+                    iconColor: const Color(0xFF22B573),
+                    label: 'institute_verified_badge'.tr,
+                    foreground: const Color(0xFF17694A),
                   ),
-                ],
-              ),
+                ),
+              const Spacer(),
+              // بلا تقييم: لا شيء إطلاقاً.
+              if (institute.rating > 0)
+                _CoverChip(
+                  icon: Icons.star_rounded,
+                  iconColor: const Color(0xFFFFB932),
+                  label: institute.rating.toStringAsFixed(1),
+                  foreground: AppColors.textPrimary,
+                  iconAtEnd: true,
+                ),
             ],
           ),
         ),
@@ -316,18 +270,64 @@ class _InstituteHeroCover extends StatelessWidget {
   }
 }
 
+/// معهد بلا صورة غلاف (أو لم تُحمَّل): خلفية الهوية والاسم في وسطها.
+class _InstituteBrandCover extends StatelessWidget {
+  const _InstituteBrandCover({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [AppColors.primaryDark, AppColors.primary, AppColors.primaryLight],
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+            ),
+          ),
+        ),
+        const BrandBannerPattern(),
+        PositionedDirectional(top: -40, end: -30, child: _GlowCircle(size: 130, alpha: 0.12)),
+        PositionedDirectional(bottom: -50, start: 40, child: _GlowCircle(size: 110, alpha: 0.08)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 44, 16, 24),
+          child: Center(
+            child: BidiText(
+              name,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.tajawal(
+                fontSize: AppTextSize.lg,
+                fontWeight: FontWeight.w800,
+                height: 1.25,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _InstituteHeroFooter extends StatelessWidget {
-  const _InstituteHeroFooter({required this.institute, this.onTap});
+  const _InstituteHeroFooter({required this.institute, required this.startInset, this.onTap});
 
   final InstituteModel institute;
+  final double startInset;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final count = institute.reviewsCount;
-    final meta = AppFonts.tajawal(fontSize: AppTextSize.xs, fontWeight: FontWeight.w700, color: AppColors.textBody);
+    final city = institute.city.trim();
+    final meta = AppFonts.tajawal(fontSize: AppTextSize.sm, fontWeight: FontWeight.w500, color: AppColors.textBody);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 12, 0),
+      padding: EdgeInsetsDirectional.fromSTEB(startInset, 0, 12, 0),
       child: Row(
         children: [
           Expanded(
@@ -336,33 +336,13 @@ class _InstituteHeroFooter extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: Row(
                 children: [
-                  if (institute.rating > 0) ...[
-                    const Icon(Icons.star_rounded, size: 17, color: AppColors.ratingStar),
+                  if (city.isNotEmpty) ...[
+                    const Icon(Icons.location_on_rounded, size: 16, color: AppColors.textHint),
                     const SizedBox(width: 3),
-                    Text(
-                      institute.rating.toStringAsFixed(1),
-                      textDirection: TextDirection.ltr,
-                      style: meta.copyWith(fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-                    ),
-                  ] else ...[
-                    // بلا تقييمات: نص واضح بدل نجمة صفراء و«—».
-                    const Icon(Icons.star_outline_rounded, size: 17, color: AppColors.textHint),
-                    const SizedBox(width: 3),
-                    Text(
-                      'no_ratings_yet'.tr,
-                      style: meta.copyWith(fontWeight: FontWeight.w600, color: AppColors.textHint),
-                    ),
+                    BidiText(city, maxLines: 1, style: meta.copyWith(color: AppColors.textSecondary)),
+                    const SizedBox(width: 10),
                   ],
-                  if (institute.rating > 0 && count != null && count > 0) ...[
-                    const SizedBox(width: 3),
-                    Text(
-                      '($count)',
-                      textDirection: TextDirection.ltr,
-                      style: meta.copyWith(color: AppColors.textHint, fontWeight: FontWeight.w500),
-                    ),
-                  ],
-                  const SizedBox(width: 12),
-                  const Icon(Icons.menu_book_rounded, size: 15, color: AppColors.primary),
+                  const Icon(Icons.menu_book_rounded, size: 16, color: AppColors.primaryStrong),
                   const SizedBox(width: 4),
                   Text(pluralTr('category_courses_count', institute.coursesCount), style: meta),
                 ],
@@ -382,7 +362,7 @@ class _InstituteHeroFooter extends StatelessWidget {
                 minimumSize: const Size(0, 0),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+                shape: const StadiumBorder(),
                 textStyle: AppFonts.tajawal(fontSize: AppTextSize.sm, fontWeight: FontWeight.w700),
               ),
               child: Text('institute_view_profile'.tr, maxLines: 1),
@@ -394,30 +374,45 @@ class _InstituteHeroFooter extends StatelessWidget {
   }
 }
 
+/// شارة بيضاء فوق صورة الغلاف: تُقرأ فوق أي لون.
 class _CoverChip extends StatelessWidget {
-  const _CoverChip({required this.icon, required this.label, required this.background, required this.foreground});
+  const _CoverChip({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.foreground,
+    this.iconAtEnd = false,
+  });
 
   final IconData icon;
+  final Color iconColor;
   final String label;
-  final Color background;
   final Color foreground;
+  final bool iconAtEnd;
 
   @override
   Widget build(BuildContext context) {
+    final iconWidget = Icon(icon, size: 15, color: iconColor);
     return DecoratedBox(
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadius.full)),
+      decoration: BoxDecoration(
+        color: const Color(0xE6F7F7F7),
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        border: Border.all(color: Colors.white),
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: foreground),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              maxLines: 1,
-              style: AppFonts.tajawal(fontSize: AppTextSize.xs, fontWeight: FontWeight.w700, color: foreground),
+            if (!iconAtEnd) ...[iconWidget, const SizedBox(width: 5)],
+            Flexible(
+              child: ClippedText(
+                label,
+                maxLines: 1,
+                style: AppFonts.tajawal(fontSize: AppTextSize.xs, fontWeight: FontWeight.w700, color: foreground),
+              ),
             ),
+            if (iconAtEnd) ...[const SizedBox(width: 5), iconWidget],
           ],
         ),
       ),
@@ -840,25 +835,16 @@ class _PrivateBadge extends StatelessWidget {
 }
 
 class _InstituteLogoBox extends StatelessWidget {
-  const _InstituteLogoBox({
-    required this.imageUrl,
-    required this.size,
-    this.borderRadius = AppRadius.md,
-    this.fallbackIcon = Icons.apartment_rounded,
-    this.fallbackIconSize,
-    this.border,
-  });
+  const _InstituteLogoBox({required this.imageUrl, required this.size, this.borderRadius = AppRadius.md, this.border});
 
   final String? imageUrl;
   final double size;
   final double borderRadius;
-  final IconData fallbackIcon;
-  final double? fallbackIconSize;
   final BoxBorder? border;
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = fallbackIconSize ?? size * 0.45;
+    final iconSize = size * 0.45;
     return Container(
       width: size,
       height: size,
@@ -872,56 +858,7 @@ class _InstituteLogoBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
         child: imageUrl != null
             ? AppNetworkImage(url: imageUrl!, width: size, height: size, fit: BoxFit.cover)
-            : Icon(fallbackIcon, color: Colors.white, size: iconSize),
-      ),
-    );
-  }
-}
-
-/// غلاف صفحة تفاصيل المعهد (صورة الغلاف + لوغو دائري).
-class InstituteDetailHero extends StatelessWidget {
-  const InstituteDetailHero({super.key, required this.institute});
-
-  final InstituteModel institute;
-
-  static const double logoSize = 88;
-
-  @override
-  Widget build(BuildContext context) {
-    final coverUrl = institute.resolvedCoverImageUrl;
-    final logoUrl = institute.resolvedLogoUrl;
-
-    return AppDetailHeroContent(
-      name: institute.name,
-      background: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (coverUrl != null)
-            AppNetworkImage(url: coverUrl, fit: BoxFit.cover)
-          else
-            const DecoratedBox(decoration: BoxDecoration(gradient: AppGradients.category)),
-          // اسم أبيض فوق الغلاف: تعتيم أقوى نحو الأسفل ليُقرأ فوق أي صورة.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.1),
-                  Colors.black.withValues(alpha: coverUrl != null ? 0.55 : 0.2),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      avatar: _InstituteLogoBox(
-        imageUrl: logoUrl,
-        size: logoSize,
-        borderRadius: AppRadius.full,
-        fallbackIcon: Icons.apartment_rounded,
-        fallbackIconSize: 42,
-        border: Border.all(color: Colors.white, width: 4),
+            : Icon(Icons.apartment_rounded, color: Colors.white, size: iconSize),
       ),
     );
   }

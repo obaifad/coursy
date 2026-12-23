@@ -10,10 +10,19 @@ import '../app_widgets.dart' show AppNetworkImage;
 /// لذلك وسم البطاقة لا يعمل إلا للبطاقة التي ضُغطت للتو ([active])، والباقي داخل [HeroMode] معطّل — الشجرة
 /// لا تتغيّر (لا تُعاد تهيئة الصورة) بل يتبدّل التفعيل فقط.
 class CoursePosterHero extends StatefulWidget {
-  const CoursePosterHero({super.key, required this.courseId, required this.onTap, required this.builder});
+  const CoursePosterHero({
+    super.key,
+    required this.courseId,
+    required this.onTap,
+    required this.builder,
+    this.crossfade = false,
+  });
 
   final int courseId;
   final VoidCallback? onTap;
+
+  /// ما في البطاقة ليس الصورة نفسها (لوحة المادة): يتلاشى إلى الملصق أثناء الطيران بدل أن يُستبدل فجأة.
+  final bool crossfade;
 
   /// يبني البطاقة: [onTap] بديل الضغط الأصلي، و[poster] يلفّ صورة البطاقة بالبطل.
   final Widget Function(BuildContext context, VoidCallback? onTap, Widget Function(Widget image, String? url) poster)
@@ -65,7 +74,7 @@ class _CoursePosterHeroState extends State<CoursePosterHero> {
       child: Hero(
         tag: CoursePosterHero.tagFor(widget.courseId),
         flightShuttleBuilder: _shuttle,
-        child: _PosterUrl(url: url, child: image),
+        child: _PosterUrl(url: url, crossfade: widget.crossfade, child: image),
       ),
       builder: (context, owner, hero) => HeroMode(enabled: identical(owner, this), child: hero!),
     );
@@ -89,8 +98,9 @@ class _PosterTag {
 
 /// يحمل رابط الصورة لشكل الطيران (الصورة نفسها من الذاكرة المؤقتة: لا تحميل أثناء الحركة).
 class _PosterUrl extends StatelessWidget {
-  const _PosterUrl({required this.url, required this.child});
+  const _PosterUrl({required this.url, required this.child, this.crossfade = false});
   final String url;
+  final bool crossfade;
   final Widget child;
 
   @override
@@ -111,6 +121,12 @@ Widget _shuttle(
     return child is _PosterUrl ? child.url : null;
   }
 
+  Widget? tileOf(BuildContext c) {
+    final child = (c.widget as Hero).child;
+    return child is _PosterUrl && child.crossfade ? child.child : null;
+  }
+
+  final tile = tileOf(fromHeroContext) ?? tileOf(toHeroContext);
   final url = urlOf(fromHeroContext) ?? urlOf(toHeroContext);
   if (url == null) return (toHeroContext.widget as Hero).child;
   return AnimatedBuilder(
@@ -118,7 +134,7 @@ Widget _shuttle(
     builder: (context, _) {
       final t = Curves.easeInOut.transform(animation.value.clamp(0.0, 1.0));
       return ClipRRect(
-        borderRadius: BorderRadius.circular(lerpDouble(12, 0, t)!),
+        borderRadius: BorderRadius.circular(lerpDouble(tile == null ? 12 : 0, 0, t)!),
         child: LayoutBuilder(
           builder: (context, c) {
             final w = c.maxWidth, h = c.maxHeight;
@@ -134,7 +150,7 @@ Widget _shuttle(
                 ),
                 Opacity(
                   opacity: 1 - t,
-                  child: AppNetworkImage(url: url, width: w, height: h, fit: BoxFit.cover, ignorePointer: true),
+                  child: tile ?? AppNetworkImage(url: url, width: w, height: h, fit: BoxFit.cover, ignorePointer: true),
                 ),
                 Opacity(
                   opacity: t,

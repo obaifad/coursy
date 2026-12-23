@@ -16,17 +16,15 @@ class CoursePriceText extends StatelessWidget {
 
     // سعر غير محدد من الخادم ('—') → نص واضح بدل شرطة معزولة.
     if (amount == '—') {
-      return Text(
+      return ClippedText(
         'price_on_request'.tr,
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w500, fontSize: currencySize + 2),
       );
     }
 
-    return Text.rich(
+    return ClippedText.rich(
       maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.end,
       TextSpan(
         children: [
@@ -232,14 +230,7 @@ class AppSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Flexible(
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            Flexible(child: ClippedText(title, style: Theme.of(context).textTheme.titleMedium, maxLines: 1)),
             const Spacer(),
             if (action != null) action!,
           ],
@@ -271,10 +262,9 @@ class CourseMetaChip extends StatelessWidget {
           Icon(icon, size: compact ? 12 : 14, color: AppColors.textSecondary),
           SizedBox(width: compact ? 5 : 6),
           Flexible(
-            child: Text(
+            child: ClippedText(
               label,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppFonts.tajawal(
                 fontSize: compact ? AppTextSize.xs : AppTextSize.xs,
                 fontWeight: FontWeight.w700,

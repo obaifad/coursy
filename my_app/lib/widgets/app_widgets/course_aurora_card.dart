@@ -429,10 +429,9 @@ class _AuroraCategoryLine extends StatelessWidget {
     if (text.isEmpty) return const SizedBox.shrink();
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Text(
+      child: ClippedText(
         text,
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: AppFonts.tajawal(
           fontSize: AppTextSize.xs,
           fontWeight: FontWeight.w700,
@@ -467,14 +466,10 @@ class _AuroraMetaLine extends StatelessWidget {
           const SizedBox(width: 3),
           Text(course.rating.toStringAsFixed(1), textDirection: TextDirection.ltr, style: style),
         ] else
-          Flexible(
-            child: Text('rating_none_short'.tr, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-          ),
+          Flexible(child: ClippedText('rating_none_short'.tr, maxLines: 1, style: style)),
         if (duration.isNotEmpty) ...[
           Text('  ·  ', style: style),
-          Flexible(
-            child: Text(duration, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-          ),
+          Flexible(child: ClippedText(duration, maxLines: 1, style: style)),
         ],
       ],
     );

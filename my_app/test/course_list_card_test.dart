@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:my_app/core/locale/app_translations.dart';
 import 'package:my_app/core/locale/plural.dart';
 import 'package:my_app/core/models/app_models.dart';
+import 'package:my_app/core/utils/course_subject.dart';
 import 'package:my_app/widgets/app_widgets.dart';
 import 'package:my_app/widgets/course_favorite_button.dart';
 
@@ -64,10 +65,7 @@ void main() {
     ...extra,
   });
 
-  Color pillColor(WidgetTester tester, String text) {
-    final box = find.ancestor(of: find.text(text), matching: find.byType(DecoratedBox)).first;
-    return (tester.widget<DecoratedBox>(box).decoration as BoxDecoration).color!;
-  }
+  Color? textColor(WidgetTester tester, String text) => tester.widget<Text>(find.text(text)).style?.color;
 
   for (final width in [320.0, 360.0, 411.0]) {
     for (final scale in [1.0, 1.3]) {
@@ -79,17 +77,13 @@ void main() {
         for (final c in [...sampleCourses(), ...withImages]) {
           await pumpCard(tester, c, screenWidth: width, textScale: scale);
           expect(tester.takeException(), isNull, reason: c.title);
-          // لا أقصر من الصورة وحشوتها.
-          expect(
-            tester.getSize(find.byType(CourseListCard)).height,
-            greaterThanOrEqualTo(CourseListCard.thumbSize + CourseListCard.padding * 2),
-          );
+          expect(tester.getSize(find.byType(CourseListCard)).height, greaterThanOrEqualTo(CourseListCard.minHeight));
         }
       });
     }
   }
 
-  testWidgets('category pill, title, institute with verified badge, weeks · level, no rating text, price soon', (
+  testWidgets('subject tile, category, title, verified institute, start date and length, no rating text, price soon', (
     tester,
   ) async {
     var taps = 0;
@@ -97,42 +91,53 @@ void main() {
     await pumpCard(tester, c, screenWidth: 360, onTap: () => taps++);
 
     expect(find.text('شهادة ثانوية'), findsOneWidget);
-    expect(pillColor(tester, 'شهادة ثانوية'), CourseListCard.lavender);
+    expect(tester.widget<CourseSubjectTile>(find.byType(CourseSubjectTile)).subject, CourseSubject.all);
+    expect(textColor(tester, 'شهادة ثانوية'), courseSubjectColors(CourseSubject.all).dark);
     expect(find.text(c.title), findsOneWidget);
     expect(find.text('معهد خطوة التعليمي'), findsOneWidget);
     expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
-    expect(find.text('${pluralTr('card_weeks', c.durationWeeks!)} · ${c.level}'), findsOneWidget);
+    expect(find.textContaining(c.startDayMonth!), findsOneWidget);
+    expect(find.text(pluralTr('card_weeks', c.durationWeeks!)), findsOneWidget);
+    expect(find.text(c.level), findsNothing);
     expect(find.textContaining('rating_none_short'.tr), findsNothing, reason: 'no «no ratings» text');
     expect(find.byIcon(Icons.star_rounded), findsNothing);
     expect(find.text('price_on_request'.tr), findsOneWidget);
     // القلب بلا دائرة زجاجية فوق البطاقة البيضاء.
     expect(find.byIcon(Icons.favorite_border_rounded), findsNothing, reason: 'no FavoritesService in this test');
 
-    // الصورة واضحة: لا طبقة لونية فوقها داخل البطاقة.
-    expect(find.byType(BackdropFilter), findsNothing);
-
     await tester.tap(find.text(c.title));
     expect(taps, 1);
   });
 
-  testWidgets('a rated course shows ★ and its rating next to the duration', (tester) async {
+  testWidgets('a rated course shows ★ and its rating', (tester) async {
     await pumpCard(tester, course({'average_rating': 4.5, 'reviews_count': 3}), screenWidth: 360);
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     expect(find.text('4.5'), findsOneWidget);
   });
 
-  testWidgets('the image runs the full height of the text column', (tester) async {
+  testWidgets('the tile runs the full height of the card, and the poster is not downloaded', (tester) async {
     await pumpCard(tester, course({}), screenWidth: 360);
     final card = tester.getRect(find.byType(CourseListCard));
-    final image = tester.getRect(
-      find.descendant(
-        of: find.byType(CourseListCard),
-        matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CourseCardImage'),
-      ),
-    );
-    expect(image.top, moreOrLessEquals(card.top + CourseListCard.padding, epsilon: 1.5));
-    expect(image.bottom, moreOrLessEquals(card.bottom - CourseListCard.padding, epsilon: 1.5));
-    expect(image.width, CourseListCard.thumbSize);
+    final tile = tester.getRect(find.byType(CourseSubjectTile));
+    expect(tile.top, moreOrLessEquals(card.top, epsilon: 1.5));
+    expect(tile.bottom, moreOrLessEquals(card.bottom, epsilon: 1.5));
+    expect(tile.right, moreOrLessEquals(card.right, epsilon: 1.5), reason: 'start side in Arabic');
+    expect(tile.width, CourseListCard.tileWidth);
+    final urls = tester.widgetList<AppNetworkImage>(find.byType(AppNetworkImage)).map((i) => i.url);
+    expect(urls.where((u) => u.contains('courses/sample.jpg')), isEmpty);
+  });
+
+  testWidgets('sessions replace weeks; a past start says so; nothing known shows the level', (tester) async {
+    await pumpCard(tester, course({'start_date': '2099-04-17', 'sessions_count': 10}), screenWidth: 360);
+    expect(find.text('17 نيسان'), findsOneWidget);
+    expect(find.text('10 جلسات'), findsOneWidget);
+
+    await pumpCard(tester, course({'start_date': '2020-04-17', 'end_date': null}), screenWidth: 360);
+    expect(find.text('بدأت 17 نيسان'), findsOneWidget);
+
+    final bare = course({'start_date': null, 'end_date': null});
+    await pumpCard(tester, bare, screenWidth: 360);
+    expect(find.text(bare.level), findsOneWidget);
   });
 
   testWidgets('English: the verified badge sits right after a long institute name', (tester) async {
@@ -168,11 +173,11 @@ void main() {
     expect(badge.left - name.right, lessThanOrEqualTo(6), reason: 'badge right next to the name');
   });
 
-  testWidgets('a free course shows a green «free» pill', (tester) async {
+  testWidgets('a free course shows a green «free»', (tester) async {
     final c = course({'is_free': 1});
     await pumpCard(tester, c, screenWidth: 360);
     expect(find.text('price_free'.tr), findsOneWidget);
-    expect(pillColor(tester, 'price_free'.tr), const Color(0xFFE8F8F0));
+    expect(textColor(tester, 'price_free'.tr), const Color(0xFF12804A));
   });
 
   testWidgets('an unverified institute has no badge', (tester) async {

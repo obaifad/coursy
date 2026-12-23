@@ -8,6 +8,7 @@ import '../../../theme/app_fonts.dart';
 import '../../../widgets/design_system.dart';
 import '../../auth/widgets/register_form_widgets.dart';
 import '../controllers/delete_account_controller.dart';
+import '../../../widgets/clipped_text.dart';
 
 class DeleteAccountView extends GetView<DeleteAccountController> {
   const DeleteAccountView({super.key});
@@ -17,7 +18,7 @@ class DeleteAccountView extends GetView<DeleteAccountController> {
     return Obx(() {
       final _ = localeRebuildToken;
       return Scaffold(
-        appBar: AppBar(title: Text('delete_account'.tr)),
+        appBar: AppBar(title: ClippedText('delete_account'.tr)),
         body: AppMaxWidth(
           child: ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

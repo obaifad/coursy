@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:my_app/widgets/app_widgets.dart';
+import 'package:my_app/modules/institutes/widgets/institute_detail_hero.dart';
 import 'package:my_app/widgets/design_system.dart';
 
 import 'layout_harness.dart';
@@ -184,8 +185,8 @@ void main() {
               builder: (context) => SizedBox(
                 height:
                     MediaQuery.paddingOf(context).top +
-                    AppDetailHero.expandedHeight(context, avatarSize: InstituteDetailHero.logoSize),
-                child: InstituteDetailHero(institute: sampleInstitutes().first),
+                    InstituteDetailHero.expandedHeight(context, sampleInstitutes().first),
+                child: InstituteDetailHero(institute: sampleInstitutes().first, coursesCount: 12),
               ),
             ),
             const SizedBox(height: 12),

@@ -140,10 +140,9 @@ class _BrandBarCollapsedTitle extends StatelessWidget {
       opacity: opacity,
       child: ExcludeSemantics(
         excluding: opacity == 0,
-        child: Text(
+        child: ClippedText(
           title,
           maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: AppFonts.tajawal(color: Colors.white, fontSize: AppTextSize.xl, fontWeight: FontWeight.w800),
         ),
       ),
@@ -213,10 +212,9 @@ class _BrandBarExpandedArea extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                            child: Text(
+                            child: ClippedText(
                               title,
                               maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: AppFonts.tajawal(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,

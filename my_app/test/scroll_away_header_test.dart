@@ -56,7 +56,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: CollapsingHeroScope(
-            collapseOffset: 140,
+            collapseOffset: () => 140,
             builder: (context, collapsed) {
               seen.add(collapsed);
               return CustomScrollView(

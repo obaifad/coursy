@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import 'register_form_widgets.dart';
+import '../../../widgets/clipped_text.dart';
 
 /// يُرجع أخطاء الحقول (`email` / `current_password`) أو null عند النجاح.
 typedef ChangeEmailSubmit = Future<Map<String, String>?> Function(String email, String currentPassword);
@@ -130,7 +131,7 @@ class _ChangeEmailSheetState extends State<ChangeEmailSheet> {
             textInputAction: TextInputAction.next,
             autofillHints: [widget.isPhone ? AutofillHints.telephoneNumber : AutofillHints.email],
             decoration: InputDecoration(
-              labelText: (widget.isPhone ? 'phone' : 'email').tr,
+              label: ClippedText((widget.isPhone ? 'phone' : 'email').tr),
               errorText: _errors[widget.isPhone ? 'phone' : 'email'],
               prefixIcon: Icon(widget.isPhone ? Icons.phone_android_rounded : Icons.alternate_email_rounded),
             ),
@@ -144,7 +145,7 @@ class _ChangeEmailSheetState extends State<ChangeEmailSheet> {
             onSubmitted: (_) => _submit(),
             autofillHints: const [AutofillHints.password],
             decoration: InputDecoration(
-              labelText: 'current_password'.tr,
+              label: ClippedText('current_password'.tr),
               errorText: _errors['current_password'],
               prefixIcon: const Icon(Icons.lock_outline_rounded),
               suffixIcon: IconButton(

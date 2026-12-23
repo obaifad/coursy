@@ -16,6 +16,7 @@ import '../controllers/home_controller.dart';
 import '../widgets/featured_course_carousel.dart';
 import '../widgets/home_categories_grid.dart';
 import '../widgets/home_status_banner.dart';
+import '../../../widgets/clipped_text.dart';
 
 /// ما يُطرح من فراغ القسم تحت التصنيفات (انظر موضعه).
 const double _categoriesGapTrim = 8;
@@ -534,10 +535,9 @@ class _CityCardState extends State<_CityCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Text(
+                      ClippedText(
                         city.name,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.tajawal(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
@@ -547,10 +547,9 @@ class _CityCardState extends State<_CityCard> {
                       ),
                       if (stats.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text(
+                        ClippedText(
                           stats,
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: AppFonts.tajawal(
                             color: Colors.white.withValues(alpha: 0.9),
                             fontWeight: FontWeight.w500,
@@ -653,10 +652,9 @@ class _InstructorSubjectChip extends StatelessWidget {
             const SizedBox(width: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 132),
-              child: Text(
+              child: ClippedText(
                 subject.name,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppTextSize.sm),
               ),
             ),
@@ -776,10 +774,9 @@ class _HomeHeroBanner extends StatelessWidget {
                                 const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 15),
                                 const SizedBox(width: 6),
                                 Flexible(
-                                  child: Text(
+                                  child: ClippedText(
                                     'smart_suggestions'.tr,
                                     maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w700,

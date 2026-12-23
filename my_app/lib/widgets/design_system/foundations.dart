@@ -213,15 +213,12 @@ class BidiText extends StatelessWidget {
   Widget build(BuildContext context) {
     final ambientRtl = appIsRtl(context);
     final direction = detectTextDirection(data) ?? Directionality.of(context);
-    return Text(
-      data,
-      style: style,
-      maxLines: maxLines,
-      overflow: overflow,
-      textDirection: direction,
-      textAlign: textAlign == null || textAlign == TextAlign.start
-          ? (ambientRtl ? TextAlign.right : TextAlign.left)
-          : textAlign,
-    );
+    final align = textAlign == null || textAlign == TextAlign.start
+        ? (ambientRtl ? TextAlign.right : TextAlign.left)
+        : textAlign;
+    if (overflow == TextOverflow.ellipsis) {
+      return ClippedText(data, style: style, maxLines: maxLines, textDirection: direction, textAlign: align);
+    }
+    return Text(data, style: style, maxLines: maxLines, overflow: overflow, textDirection: direction, textAlign: align);
   }
 }

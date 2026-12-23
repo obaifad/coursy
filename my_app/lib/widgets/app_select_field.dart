@@ -4,6 +4,7 @@ import '../modules/auth/widgets/register_form_widgets.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_fonts.dart';
 import 'app_selection_sheet.dart';
+import 'clipped_text.dart';
 
 /// حقل اختيار موحّد يحلّ محل القوائم المنسدلة القديمة (Dropdown): نفس شكل حقول النماذج،
 /// وعند الضغط تفتح ورقة الاختيار العائمة ([showAppSelectionSheet]).
@@ -69,10 +70,9 @@ class AppSelectField<T> extends StatelessWidget {
             prefixIcon: Icon(icon, color: AppColors.primary),
             suffixIcon: const Icon(Icons.expand_more_rounded, color: AppColors.primary),
           ),
-          child: Text(
+          child: ClippedText(
             hasValue ? selected.label : hint,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: AppFonts.tajawal(
               fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
               color: hasValue ? AppColors.textPrimary : AppColors.textSecondary,

@@ -9,6 +9,7 @@ import '../../../core/data/repositories/profile_repository.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../../core/storage/verification_send_log.dart';
 
 /// تأكيد البريد برمز من 6 أرقام. اختياري: يمكن تخطيه دائماً.
 ///
@@ -16,7 +17,8 @@ import '../../../core/storage/token_storage.dart';
 /// مباشرة (التخطي/النجاح يفتح الرئيسية بدل الرجوع)، و`sendOnOpen` = true حين طلب المستخدم الرمز قبل
 /// فتح الصفحة («حفظ وإرسال الرمز» عند تغيير البريد).
 ///
-/// لا يُرسل رمز عند الفتح وحده: الصفحة تُفتح تلقائياً بعد التسجيل، وكل إرسال يبدأ العدّاد ويستهلك حدّ الخادم.
+/// التحقق الاختياري لا يُرسل رمزاً عند الفتح وحده. الإجباري ([mandatory]) يرسله عند الفتح ([sendOnOpen])، إلا إن
+/// كان رمز سابق ما زال صالحاً ([VerificationSendLog]).
 class EmailVerificationController extends GetxController {
   /// [initialEmail] و[openedFromRegister] و[sendOnOpen] تتقدّم على Get.arguments (للاختبار أو الاستدعاء المباشر).
   EmailVerificationController({
@@ -40,7 +42,10 @@ class EmailVerificationController extends GetxController {
   static final Map<String, DateTime> _resendAllowedAt = {};
 
   @visibleForTesting
-  static void resetSendHistory() => _resendAllowedAt.clear();
+  static void resetSendHistory() {
+    _resendAllowedAt.clear();
+    unawaited(VerificationSendLog.clear());
+  }
 
   @visibleForTesting
   static DateTime Function() clock = DateTime.now;
@@ -60,6 +65,9 @@ class EmailVerificationController extends GetxController {
   final verified = false.obs;
   final errorMessage = RxnString();
 
+  /// الخطأ من الرمز نفسه (لا من الإرسال): الخانات حمراء حتى يبدأ بكتابة رمز آخر.
+  final codeRejected = false.obs;
+
   /// يزيد مع كل رمز خاطئ — يهزّ حقل الرمز.
   final errorTick = 0.obs;
   final resendSeconds = 0.obs;
@@ -70,11 +78,6 @@ class EmailVerificationController extends GetxController {
 
   bool fromRegister = false;
   Timer? _timer;
-
-  String get resendCountdown {
-    final s = resendSeconds.value;
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
 
   @override
   void onInit() {
@@ -95,8 +98,19 @@ class EmailVerificationController extends GetxController {
 
   Future<void> _start({required bool send}) async {
     if (email.value.isEmpty) await _loadEmail();
-    if (_restoreRecentSend()) return;
+    if (isClosed || _restoreRecentSend() || (mandatory && _restoreSavedSend())) return;
     if (send) await sendCode();
+  }
+
+  static const _logChannel = 'email';
+
+  /// أُرسل رمز ما زال صالحاً قبل إغلاق التطبيق: نعرض حقله.
+  bool _restoreSavedSend() {
+    final wait = VerificationSendLog.resendSecondsFor(_logChannel, email.value, now: clock());
+    if (wait == null) return false;
+    codeSent.value = true;
+    if (wait > 0) _startTimer(wait, remember: true);
+    return true;
   }
 
   /// أُرسل رمز لهذا البريد قبل قليل: نعرض حقل الرمز مع ما تبقّى من العدّاد بدل زر الإرسال.
@@ -124,7 +138,10 @@ class EmailVerificationController extends GetxController {
   }
 
   void _onCodeChanged() {
-    if (errorMessage.value != null && codeController.text.isNotEmpty) errorMessage.value = null;
+    if (codeController.text.isNotEmpty) {
+      errorMessage.value = null;
+      codeRejected.value = false;
+    }
     if (codeController.text.length == codeLength && !isVerifying.value && !verified.value) {
       unawaited(verify());
     }
@@ -134,15 +151,21 @@ class EmailVerificationController extends GetxController {
     if (isSending.value || resendSeconds.value > 0 || verified.value) return;
     isSending.value = true;
     errorMessage.value = null;
+    codeRejected.value = false;
     try {
+      final target = email.value;
       final result = await _auth.sendEmailVerificationCode();
+      final wait = result.resendAfterSeconds ?? defaultResendSeconds;
+      unawaited(VerificationSendLog.record(_logChannel, target, now: clock(), resendAfterSeconds: wait));
+      if (isClosed) return;
       codeSent.value = true;
-      _startTimer(result.resendAfterSeconds ?? defaultResendSeconds, remember: true);
+      _startTimer(wait, remember: true);
       // رمز التطوير يظهر في نسخة debug فقط.
       if (kDebugMode && (result.debugCode ?? '').isNotEmpty) {
         debugCodeHint.value = 'dev_otp'.trParams({'code': result.debugCode!});
       }
     } on ApiException catch (e) {
+      if (isClosed) return;
       if (e.statusCode == 409) {
         // الخادم: البريد مؤكد مسبقاً.
         await _onVerified();
@@ -198,6 +221,7 @@ class EmailVerificationController extends GetxController {
 
   void _showCodeError(String message) {
     errorMessage.value = message;
+    codeRejected.value = true;
     errorTick.value++;
     codeController.clear();
     codeFocus.requestFocus();
@@ -243,6 +267,7 @@ class EmailVerificationController extends GetxController {
       codeSent.value = false;
       codeController.clear();
       errorMessage.value = null;
+      codeRejected.value = false;
       _timer?.cancel();
       resendSeconds.value = 0;
       unawaited(sendCode());

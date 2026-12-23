@@ -178,12 +178,12 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('institute details (NestedScrollView): a half fold snaps to the nearest end', (tester) async {
+    testWidgets('instructor details (NestedScrollView): a half fold snaps to the nearest end', (tester) async {
       Get.locale = const Locale('ar');
       await registerFakes(loggedIn: true, locale: 'ar');
-      Get.routing.args = sampleInstitutes().first;
-      Get.put(InstituteDetailsController(), tag: 'i');
-      await open(tester, const InstituteDetailsView(controllerTag: 'i'));
+      Get.routing.args = sampleInstructors().first;
+      Get.put(InstructorDetailsController(), tag: 'x');
+      await open(tester, const InstructorDetailsView(controllerTag: 'x'));
       final outer = tester.state<NestedScrollViewState>(find.byType(NestedScrollView)).outerController;
       final collapse = outer.position.maxScrollExtent;
       await tester.dragFrom(const Offset(180, 600), Offset(0, -(collapse * 0.3)));
@@ -192,6 +192,34 @@ void main() {
       await tester.dragFrom(const Offset(180, 600), Offset(0, -(collapse * 0.7)));
       await settle(tester);
       expect(outer.offset, moreOrLessEquals(collapse, epsilon: 0.5), reason: 'past half: folds');
+      await close(tester);
+    });
+
+    testWidgets('institute details: the tall header stays where the finger leaves it, with the name in the bar', (
+      tester,
+    ) async {
+      Get.locale = const Locale('ar');
+      await registerFakes(loggedIn: true, locale: 'ar');
+      Get.routing.args = sampleInstitutes().first;
+      Get.put(InstituteDetailsController(), tag: 'i');
+      await open(tester, const InstituteDetailsView(controllerTag: 'i'));
+      final outer = tester.state<NestedScrollViewState>(find.byType(NestedScrollView)).outerController;
+      double barTitleOpacity() => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(of: find.byType(AppBar), matching: find.byType(AnimatedOpacity)).first,
+          )
+          .opacity;
+      expect(barTitleOpacity(), 0);
+      final target = outer.position.maxScrollExtent * 0.7;
+      await tester.dragFrom(const Offset(180, 600), Offset(0, -target));
+      await settle(tester);
+      final rest = outer.offset;
+      expect(rest, inExclusiveRange(1, outer.position.maxScrollExtent - 1), reason: 'no jump of a whole screen');
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text(sampleInstitutes().first.name)),
+        findsWidgets,
+      );
+      expect(barTitleOpacity(), 1);
       await close(tester);
     });
 

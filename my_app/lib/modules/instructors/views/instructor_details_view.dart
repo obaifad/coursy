@@ -18,6 +18,7 @@ import '../../../core/locale/plural.dart';
 
 import '../../../theme/app_fonts.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../../widgets/clipped_text.dart';
 
 class InstructorDetailsView extends GetView<InstructorDetailsController> {
   const InstructorDetailsView({super.key, required this.controllerTag});
@@ -40,7 +41,7 @@ class InstructorDetailsView extends GetView<InstructorDetailsController> {
       final detailsError = controller.detailsError.value;
       if (item == null && detailsError != null) {
         return Scaffold(
-          appBar: AppBar(title: Text('instructor_details'.tr)),
+          appBar: AppBar(title: ClippedText('instructor_details'.tr)),
           body: AppLoadErrorState(message: detailsError, onRetry: controller.loadDetails),
         );
       }
@@ -53,7 +54,7 @@ class InstructorDetailsView extends GetView<InstructorDetailsController> {
           // الشريط أبيض فوق التدرّج البنفسجي وداكن بعد طيّه (كان داكناً فوق البنفسجي فلا يُقرأ).
           body: AppHeaderSnap(
             child: CollapsingHeroScope(
-              collapseOffset: AppDetailHero.collapseOffset(context, avatarSize: _InstructorHeroAvatar.size),
+              collapseOffset: () => AppDetailHero.collapseOffset(context, avatarSize: _InstructorHeroAvatar.size),
               builder: (context, collapsed) => RefreshIndicator(
                 color: AppColors.primary,
                 edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
@@ -78,7 +79,7 @@ class InstructorDetailsView extends GetView<InstructorDetailsController> {
                         title: AnimatedOpacity(
                           opacity: collapsed ? 1 : 0,
                           duration: AppMotion.fast,
-                          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          child: ClippedText(name, maxLines: 1),
                         ),
                         flexibleSpace: FlexibleSpaceBar(
                           background: AppDetailHeroContent(

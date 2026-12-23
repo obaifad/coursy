@@ -14,6 +14,7 @@ import '../../../widgets/app_skeletons.dart';
 import '../../../widgets/design_system.dart';
 import '../../auth/widgets/register_form_widgets.dart';
 import '../controllers/payment_controller.dart';
+import '../../../widgets/clipped_text.dart';
 
 String _money(double value, String currency) {
   final unit = currency.toUpperCase() == 'SYP' ? 'currency_syp'.tr : currency;
@@ -29,7 +30,7 @@ class PaymentView extends GetView<PaymentController> {
       final _ = localeRebuildToken;
       final data = controller.details.value;
       return Scaffold(
-        appBar: AppBar(title: Text('payment_title'.tr)),
+        appBar: AppBar(title: ClippedText('payment_title'.tr)),
         body: AppMaxWidth(
           child: data == null
               ? (controller.isLoading.value
