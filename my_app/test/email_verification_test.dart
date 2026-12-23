@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:my_app/core/data/repositories/auth_repository.dart';
 import 'package:my_app/core/models/student_profile_payload.dart';
 import 'package:my_app/core/network/api_client.dart';
@@ -47,12 +51,15 @@ Future<(_FakeAuth, EmailVerificationController)> _open(
   Get.delete<AuthRepository>(force: true);
   Get.put<AuthRepository>(auth);
 
+  // المدارات تدور بلا نهاية: تُثبَّت كي ينتهي pumpAndSettle (وهو سلوك «تقليل الحركة» نفسه).
+  tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await tester.pumpWidget(const GetMaterialApp(home: Scaffold(body: SizedBox())));
   final controller = Get.put(EmailVerificationController(initialEmail: 'student@example.com', sendOnOpen: send));
   Get.to<void>(() => const EmailVerificationView());
   await tester.pumpAndSettle();
   if (tapSend && !send && !controller.codeSent.value) {
-    await tester.tap(find.text('send_code_button'));
+    await tester.tap(find.text('send_otp'));
     await tester.pumpAndSettle();
   }
   return (auth, controller);
@@ -67,6 +74,16 @@ Future<void> _close(WidgetTester tester) async {
 
 void main() {
   var now = DateTime(2026, 1, 1, 12);
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final dir = await Directory.systemTemp.createTemp('email_verification_test');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (_) async => dir.path,
+    );
+    await GetStorage.init();
+  });
+
   setUp(() {
     EmailVerificationController.resetSendHistory();
     EmailVerificationController.clock = () => now;
@@ -82,14 +99,14 @@ void main() {
     expect(auth.sends, 0);
     expect(c.resendSeconds.value, 0, reason: 'no countdown before a send');
     expect(find.byType(TextField), findsNothing, reason: 'no code field before a code exists');
-    expect(find.text('verify_email_send_instruction'), findsOneWidget);
+    expect(find.text('verify_email_title'), findsOneWidget);
 
-    await tester.tap(find.text('send_code_button'));
+    await tester.tap(find.text('send_otp'));
     await tester.pumpAndSettle();
     expect(auth.sends, 1);
     expect(c.codeSent.value, isTrue);
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.text('verify_email_instruction'), findsOneWidget);
+    expect(find.text('enter_otp'), findsOneWidget);
     await _close(tester);
   });
 
@@ -122,7 +139,6 @@ void main() {
 
     expect(auth.sends, 1);
     expect(c.resendSeconds.value, 60);
-    expect(c.resendCountdown, '1:00');
 
     await c.sendCode(); // ما زال العدّاد يعمل — لا إرسال ثانٍ.
     expect(auth.sends, 1);
@@ -159,6 +175,7 @@ void main() {
 
     expect(c.errorMessage.value, 'email_code_invalid');
     expect(c.errorTick.value, 1);
+    expect(c.codeRejected.value, isTrue);
     expect(c.codeController.text, isEmpty);
     expect(c.verified.value, isFalse);
 
@@ -189,6 +206,7 @@ void main() {
     );
     expect(c.resendSeconds.value, 37);
     expect(c.errorMessage.value, 'email_code_too_many');
+    expect(c.codeRejected.value, isFalse, reason: 'the boxes turn red for a wrong code only');
     Get.back<void>();
     await tester.pumpAndSettle();
     Get.delete<EmailVerificationController>();

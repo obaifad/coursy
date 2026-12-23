@@ -1,19 +1,21 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/models/app_models.dart';
+import '../../../core/models/json_helpers.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../widgets/app_widgets.dart';
+import '../../../widgets/clipped_text.dart';
 
-/// بانر الدورات المميزة في الرئيسية — «البطاقات العائمة» (المقترح A): صورة الدورة تملأ بطاقة مرتفعة،
-/// شارة وخصم فوقها، ولوح أبيض في أسفلها فيه العنوان والمعهد والمدة وزر حجز دائري. البطاقات الجانبية
-/// أصغر (92%) وباهتة، وخلف الحالية توهّج بلون تصنيفها. تمرير تلقائي كل [interval] يتوقف عند اللمس،
-/// ومؤشر كبسولة تنزلق بين النقاط.
+/// بانر الدورات المميزة في الرئيسية: ملصق الدورة كاملاً بلا شيء فوقه سوى الخصم (إن وُجد)، وعلى حافته السفلى
+/// كبسولة بيضاء فيها التاريخ الأهم ([courseBannerDate]) وزر «التفاصيل». البطاقات الجانبية أصغر (92%) وباهتة
+/// ويظهر طرفاها. تمرير تلقائي كل [interval] يتوقف عند اللمس، ومؤشر كبسولة تنزلق بين النقاط.
 class FeaturedCourseCarousel extends StatefulWidget {
   const FeaturedCourseCarousel({
     super.key,
@@ -30,12 +32,31 @@ class FeaturedCourseCarousel extends StatefulWidget {
 
   static const _transition = Duration(milliseconds: 700);
   static const _viewportFraction = 0.84;
-  static const _cardHeight = 214.0;
+
+  /// ملصقات الدورات 16:10. على الأجهزة اللوحية يُحدّ الارتفاع حتى لا يملأ البانر الشاشة.
+  static const _posterRatio = 1.6;
+  static const _posterMaxHeight = 300.0;
+
+  /// الكبسولة: ارتفاعها، والجزء النازل منها تحت الملصق.
+  static const _capsuleHeight = 48.0;
+  static const _capsuleOverhang = 38.0;
+  static const _maxTextScale = 1.2;
 
   /// فراغ 8px بين البطاقات (4 من كل جهة)، ومساحة فوقها وتحتها لظلّها.
   static const _pagePadH = 4.0;
   static const _pagePadTop = 10.0;
-  static const _pagePadBottom = 20.0;
+  static const _pagePadBottom = 16.0;
+
+  static double _textScaleOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1).clamp(1.0, _maxTextScale);
+
+  static double _overhangOf(BuildContext context) => _capsuleOverhang * _textScaleOf(context);
+
+  /// ارتفاع الشريحة: الملصق والجزء النازل من الكبسولة.
+  static double _cardHeightOf(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width * _viewportFraction - _pagePadH * 2;
+    return (width / _posterRatio).clamp(0.0, _posterMaxHeight) + _overhangOf(context);
+  }
 
   /// البطاقات الجانبية: حجمها وشفافيتها عند ابتعادها شريحة كاملة عن المنتصف.
   static const _sideScale = 0.92;
@@ -160,8 +181,7 @@ class _FeaturedCourseCarouselState extends State<FeaturedCourseCarousel> {
     final courses = widget.courses;
     if (courses.isEmpty) return const SizedBox.shrink();
 
-    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.2);
-    final cardHeight = FeaturedCourseCarousel._cardHeight * textScale;
+    final cardHeight = FeaturedCourseCarousel._cardHeightOf(context);
     final pageHeight = cardHeight + FeaturedCourseCarousel._pagePadTop + FeaturedCourseCarousel._pagePadBottom;
 
     return Column(
@@ -169,53 +189,33 @@ class _FeaturedCourseCarouselState extends State<FeaturedCourseCarousel> {
       children: [
         SizedBox(
           height: pageHeight,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // التوهّج خلف البطاقة الحالية بلون تصنيفها — ظل كبير بلا فلتر تمويه (أرخص داخل PageView).
-              Positioned(
-                left: MediaQuery.sizeOf(context).width * 0.14,
-                right: MediaQuery.sizeOf(context).width * 0.14,
-                top: FeaturedCourseCarousel._pagePadTop + cardHeight * 0.25,
-                height: cardHeight * 0.65,
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _index,
-                  builder: (context, i, _) => _Glow(color: _slideColor(courses[i % _count])),
-                ),
-              ),
-              // Listener لا يدخل في تنافس الإيماءات: يرى اللمس دون أن يعطّل التمرير أو الضغط.
-              Listener(
-                onPointerDown: (_) => _hold(),
-                onPointerUp: (_) => _release(),
-                onPointerCancel: (_) => _release(),
-                child: PageView.builder(
+          // Listener لا يدخل في تنافس الإيماءات: يرى اللمس دون أن يعطّل التمرير أو الضغط.
+          child: Listener(
+            onPointerDown: (_) => _hold(),
+            onPointerUp: (_) => _release(),
+            onPointerCancel: (_) => _release(),
+            child: PageView.builder(
+              controller: _controller,
+              itemCount: _count > 1 ? null : 1,
+              clipBehavior: Clip.none,
+              onPageChanged: (page) => _index.value = page % _count,
+              itemBuilder: (context, page) {
+                final course = courses[page % _count];
+                return _SideSlide(
                   controller: _controller,
-                  itemCount: _count > 1 ? null : 1,
-                  clipBehavior: Clip.none,
-                  onPageChanged: (page) => _index.value = page % _count,
-                  itemBuilder: (context, page) {
-                    final course = courses[page % _count];
-                    return _SideSlide(
-                      controller: _controller,
-                      page: page,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          FeaturedCourseCarousel._pagePadH,
-                          FeaturedCourseCarousel._pagePadTop,
-                          FeaturedCourseCarousel._pagePadH,
-                          FeaturedCourseCarousel._pagePadBottom,
-                        ),
-                        child: _FloatingCard(
-                          key: ValueKey<int>(course.id),
-                          course: course,
-                          onOpen: () => _open(course),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+                  page: page,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      FeaturedCourseCarousel._pagePadH,
+                      FeaturedCourseCarousel._pagePadTop,
+                      FeaturedCourseCarousel._pagePadH,
+                      FeaturedCourseCarousel._pagePadBottom,
+                    ),
+                    child: _FloatingCard(key: ValueKey<int>(course.id), course: course, onOpen: () => _open(course)),
+                  ),
+                );
+              },
+            ),
           ),
         ),
         if (_count > 1) _PillIndicator(count: _count, index: _index, onSelect: _goTo),
@@ -264,27 +264,26 @@ class _SideSlide extends StatelessWidget {
   }
 }
 
-class _Glow extends StatelessWidget {
-  const _Glow({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    // طبقة مستقلة: لونه وحده يتحرك (600ms)، فلا يُعاد رسم ما حوله معه، ولا يُعاد رسمه مع التمرير.
-    return RepaintBoundary(
-      child: IgnorePointer(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 600),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.full),
-            boxShadow: [BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 40)],
-          ),
-        ),
-      ),
-    );
+/// التاريخ الأهم في كبسولة البانر: مفتاح نصه والتاريخ. null = لا تاريخ يُعرض.
+///
+/// 1. جلسة واحدة: «موعد الجلسة».
+/// 2. للتسجيل موعد انتهاء لم يمضِ: «ينتهي التسجيل».
+/// 3. غير ذلك: «تبدأ في»، أو «بدأت في» إن مضى يوم البدء.
+@visibleForTesting
+({String labelKey, DateTime date})? courseBannerDate(CourseModel course, {DateTime? now}) {
+  final clock = now ?? DateTime.now();
+  final today = DateTime(clock.year, clock.month, clock.day);
+  final start = JsonHelpers.tryParseDateOnly(course.startDate);
+  if (start != null && (course.sessionsCount == 1 || course.isSingleDay)) {
+    return (labelKey: 'banner_session_date', date: start);
   }
+  final deadline = JsonHelpers.tryParseDateOnly(course.registrationDeadline);
+  if (deadline != null && !deadline.isBefore(today)) return (labelKey: 'banner_registration_ends', date: deadline);
+  if (start == null) return null;
+  return (labelKey: start.isBefore(today) ? 'banner_started_on' : 'starts_on', date: start);
 }
+
+String _shortDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 class _FloatingCard extends StatelessWidget {
   const _FloatingCard({super.key, required this.course, required this.onOpen});
@@ -296,69 +295,60 @@ class _FloatingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppRadius.lg);
     final percent = course.discountPercent;
-    final badge = course.isFeatured ? 'featured_course'.tr : (course.categoryName?.trim() ?? '');
 
-    return Semantics(
-      button: true,
-      label: course.title,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: const [
-            BoxShadow(color: Color(0x73111827), blurRadius: 20, spreadRadius: -10, offset: Offset(0, 14)),
-            BoxShadow(color: Color(0x14111827), blurRadius: 6, offset: Offset(0, 2)),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Material(
-            color: AppColors.card,
-            child: InkWell(
-              onTap: onOpen,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _Cover(course: course),
-                  // تعتيم خفيف أعلى الصورة: الشارة البيضاء تُقرأ فوق أي صورة فاتحة.
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment(0, -0.2),
-                        colors: [Color(0x59000000), Color(0x00000000)],
-                      ),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    top: 12,
-                    start: 12,
-                    end: 12,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    return Stack(
+      children: [
+        Positioned.fill(
+          bottom: FeaturedCourseCarousel._overhangOf(context),
+          child: Semantics(
+            button: true,
+            label: course.title,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: const [
+                  BoxShadow(color: Color(0x73111827), blurRadius: 20, spreadRadius: -10, offset: Offset(0, 14)),
+                  BoxShadow(color: Color(0x14111827), blurRadius: 6, offset: Offset(0, 2)),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Material(
+                  color: AppColors.card,
+                  child: InkWell(
+                    onTap: onOpen,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Flexible(child: _DarkBadge(label: badge.isEmpty ? 'featured_course'.tr : badge)),
-                        const Spacer(),
-                        if (percent != null) ...[const SizedBox(width: 8), _DiscountPill(percent: percent)],
+                        _Cover(course: course),
+                        if (percent != null)
+                          PositionedDirectional(top: 11, end: 11, child: _DiscountPill(percent: percent)),
                       ],
                     ),
                   ),
-                  PositionedDirectional(
-                    start: 10,
-                    end: 10,
-                    bottom: 10,
-                    child: _InfoPanel(course: course, onOpen: onOpen),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
         ),
-      ),
+        Positioned(
+          left: 4,
+          right: 4,
+          bottom: 0,
+          height: FeaturedCourseCarousel._capsuleHeight * FeaturedCourseCarousel._textScaleOf(context),
+          // نص أطول من عرض البطاقة (شاشة ضيقة أو الإنكليزية): تصغر الكبسولة كلها بدل قصّ التاريخ.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _DateCapsule(course: course, onOpen: onOpen),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// صورة الدورة (أو المدرّس) بعرض البطاقة كله؛ بلا صورة: تدرّج بلون التصنيف وأيقونته.
+/// ملصق الدورة كاملاً بلا قصّ، وخلفه نسخة مموّهة منه تملأ جانبي الملصق الطولي بألوانه.
+/// بلا صورة: تدرّج بلون التصنيف وأيقونته وعنوان الدورة.
 class _Cover extends StatelessWidget {
   const _Cover({required this.course});
 
@@ -368,10 +358,29 @@ class _Cover extends StatelessWidget {
   Widget build(BuildContext context) {
     final imageUrl = course.resolvedImageUrl ?? course.instructor?.resolvedImageUrl;
     final fallback = _CoverFallback(course: course);
+    if (imageUrl == null) return RepaintBoundary(child: fallback);
     return RepaintBoundary(
-      child: imageUrl == null
-          ? fallback
-          : AppNetworkImage(url: imageUrl, fit: BoxFit.cover, ignorePointer: true, errorWidget: fallback),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // نسخة مصغّرة جداً تُفكّ وتُموّه: رخيصة على الهواتف الضعيفة، والتفاصيل تضيع في التمويه أصلاً.
+          ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14, tileMode: TileMode.clamp),
+            child: FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: AppNetworkImage(url: imageUrl, width: 64, height: 40, ignorePointer: true),
+            ),
+          ),
+          AppNetworkImage(
+            url: imageUrl,
+            fit: BoxFit.contain,
+            ignorePointer: true,
+            placeholder: const SizedBox.shrink(),
+            errorWidget: fallback,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -392,41 +401,24 @@ class _CoverFallback extends StatelessWidget {
           colors: [color, Color.lerp(color, AppColors.primaryStrong, 0.55)!],
         ),
       ),
-      // الأيقونة في الجزء العلوي الظاهر فوق اللوح الأبيض.
-      child: Align(
-        alignment: const Alignment(0, -0.35),
-        child: Icon(courseCategoryIcon(course.categoryName, rounded: true), color: Colors.white, size: 52),
-      ),
-    );
-  }
-}
-
-class _DarkBadge extends StatelessWidget {
-  const _DarkBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: const Color(0x8C111827), borderRadius: BorderRadius.circular(AppRadius.full)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        // الأسفل: مكان الكبسولة.
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.bolt_rounded, color: Colors.white, size: 14),
-            const SizedBox(width: 4),
+            Icon(courseCategoryIcon(course.categoryName, rounded: true), color: Colors.white, size: 44),
+            const SizedBox(height: 8),
             Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: ClippedText(
+                course.title,
+                maxLines: 2,
+                textAlign: TextAlign.center,
                 style: AppFonts.tajawal(
                   color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                  fontSize: AppTextSize.xs,
-                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  fontSize: AppTextSize.lg,
+                  height: 1.3,
                 ),
               ),
             ),
@@ -445,16 +437,20 @@ class _DiscountPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(color: const Color(0xFFFFC94D), borderRadius: BorderRadius.circular(AppRadius.full)),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFE9E4),
+        borderRadius: BorderRadius.circular(AppRadius.full),
+        boxShadow: const [BoxShadow(color: Color(0x40F2574A), blurRadius: 12, offset: Offset(0, 4))],
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         child: Text(
           'banner_discount'.trParams({'percent': '$percent'}),
           maxLines: 1,
           style: AppFonts.tajawal(
-            color: const Color(0xFF4A2A00),
+            color: const Color(0xFFD93A2C),
             fontWeight: FontWeight.w800,
-            fontSize: AppTextSize.xs,
+            fontSize: AppTextSize.sm,
             height: 1.2,
           ),
         ),
@@ -463,98 +459,84 @@ class _DiscountPill extends StatelessWidget {
   }
 }
 
-/// اللوح السفلي: أبيض شبه معتم (92%) بدل الزجاج المموّه — التمويه مكلف داخل PageView على الهواتف الضعيفة.
-class _InfoPanel extends StatelessWidget {
-  const _InfoPanel({required this.course, required this.onOpen});
+/// الكبسولة العائمة على حافة الملصق: التاريخ الأهم وزر «التفاصيل». كلها منطقة لمس واحدة.
+class _DateCapsule extends StatelessWidget {
+  const _DateCapsule({required this.course, required this.onOpen});
 
   final CourseModel course;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final duration = course.duration;
-    final sub = [course.institute.trim(), if (duration != '—') duration].where((s) => s.isNotEmpty).join(' · ');
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: const [BoxShadow(color: Color(0x1F111827), blurRadius: 16, offset: Offset(0, 6))],
-      ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    course.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.tajawal(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                      fontSize: AppTextSize.lg,
-                      height: 1.3,
-                    ),
-                  ),
-                  if (sub.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.tajawal(
-                        color: const Color(0xFF585669),
-                        fontWeight: FontWeight.w500,
-                        fontSize: AppTextSize.xs,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            _GoButton(onTap: onOpen),
+    final date = courseBannerDate(course);
+    const radius = BorderRadius.all(Radius.circular(AppRadius.full));
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: FeaturedCourseCarousel._maxTextScale,
+      child: Container(
+        height: FeaturedCourseCarousel._capsuleHeight * FeaturedCourseCarousel._textScaleOf(context),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: radius,
+          // حدّ رفيع كظلّ لا كـ border: الحدّ يأكل 2px من مساحة اللمس (48).
+          boxShadow: const [
+            BoxShadow(color: Color(0xFFE7E6F2), spreadRadius: 1),
+            BoxShadow(color: Color(0x40111827), blurRadius: 16, spreadRadius: -4, offset: Offset(0, 6)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _GoButton extends StatelessWidget {
-  const _GoButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // الدائرة المرئية 44 ومساحة اللمس 48.
-    return AppTapTarget(
-      label: 'book_now'.tr,
-      onTap: onTap,
-      child: Tooltip(
-        message: 'book_now'.tr,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: Color(0x595B52F0), blurRadius: 12, offset: Offset(0, 6))],
-          ),
-          child: Material(
-            color: AppColors.primaryStrong,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              // arrow_forward ينعكس تلقائياً في العربية فيشير لليسار.
-              child: const SizedBox.square(
-                dimension: 44,
-                child: Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 22),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onOpen,
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(date == null ? 4 : 12, 4, 4, 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (date != null) ...[
+                    const Icon(Icons.calendar_today_rounded, size: 14, color: AppColors.textSecondary),
+                    const SizedBox(width: 5),
+                    Text(
+                      // عزل اتجاه التاريخ: يبقى يوم/شهر/سنة داخل النص العربي.
+                      '${date.labelKey.tr} \u2066${_shortDate(date.date)}\u2069',
+                      maxLines: 1,
+                      style: AppFonts.tajawal(
+                        color: AppColors.textBody,
+                        fontWeight: FontWeight.w700,
+                        fontSize: AppTextSize.xs,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  DecoratedBox(
+                    decoration: const BoxDecoration(color: AppColors.primaryStrong, borderRadius: radius),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(11, 0, 8, 0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'banner_details'.tr,
+                            maxLines: 1,
+                            style: AppFonts.tajawal(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: AppTextSize.sm,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          // arrow_forward ينعكس تلقائياً في العربية فيشير لليسار.
+                          const SizedBox(
+                            height: double.infinity,
+                            child: Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -659,8 +641,7 @@ class FeaturedCourseCarouselPlaceholder extends StatelessWidget {
 
   /// الارتفاع الكلي (الشرائح + المؤشر) — مطابق لـ [FeaturedCourseCarousel] بعدة شرائح.
   static double heightOf(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.2);
-    return FeaturedCourseCarousel._cardHeight * textScale +
+    return FeaturedCourseCarousel._cardHeightOf(context) +
         FeaturedCourseCarousel._pagePadTop +
         FeaturedCourseCarousel._pagePadBottom +
         _PillIndicator._dot +
@@ -669,8 +650,7 @@ class FeaturedCourseCarouselPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.2);
-    final cardHeight = FeaturedCourseCarousel._cardHeight * textScale;
+    final cardHeight = FeaturedCourseCarousel._cardHeightOf(context);
     final width = MediaQuery.sizeOf(context).width;
     final page = width * FeaturedCourseCarousel._viewportFraction;
     final cardWidth = page - FeaturedCourseCarousel._pagePadH * 2;
@@ -682,7 +662,8 @@ class FeaturedCourseCarouselPlaceholder extends StatelessWidget {
         scale: scale,
         child: Container(
           width: cardWidth,
-          height: cardHeight,
+          height: cardHeight - FeaturedCourseCarousel._overhangOf(context),
+          margin: EdgeInsets.only(bottom: FeaturedCourseCarousel._overhangOf(context)),
           decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.12), borderRadius: radius),
         ),
       ),

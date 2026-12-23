@@ -14,10 +14,11 @@ import '../../../widgets/app_skeletons.dart';
 import '../../../widgets/app_widgets.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/filter_chips.dart';
+import '../../../theme/app_system_ui.dart';
 import '../controllers/institutes_controller.dart';
+import '../widgets/institute_detail_hero.dart';
 import 'institute_reviews_tab.dart';
-
-import '../../../theme/app_fonts.dart';
+import '../../../widgets/clipped_text.dart';
 
 /// رأس العلامة ينطوي مع التمرير وشريط المحافظات يلتصق تحته؛ المعاهد بطاقات صفّية مضغوطة.
 class InstitutesView extends GetView<InstitutesController> {
@@ -153,7 +154,7 @@ class InstituteDetailsView extends GetView<InstituteDetailsController> {
       final detailsError = controller.detailsError.value;
       if (!hasItem && detailsError != null) {
         return Scaffold(
-          appBar: AppBar(title: Text('institute_details'.tr)),
+          appBar: AppBar(title: ClippedText('institute_details'.tr)),
           body: AppLoadErrorState(message: detailsError, onRetry: controller.loadDetails),
         );
       }
@@ -163,64 +164,19 @@ class InstituteDetailsView extends GetView<InstituteDetailsController> {
         // يبقى كما هو.
         animationDuration: Duration.zero,
         child: Scaffold(
-          // الشريط أبيض فوق صورة الغلاف وداكن بعد طيّها (كان داكناً فوق الصورة فلا يُقرأ).
-          body: AppHeaderSnap(
-            child: CollapsingHeroScope(
-              collapseOffset: AppDetailHero.collapseOffset(context, avatarSize: InstituteDetailHero.logoSize),
+          body: Builder(
+            builder: (context) => CollapsingHeroScope(
+              collapseOffset: () {
+                final item = controller.institute.value;
+                return item == null ? 0 : InstituteDetailHero.collapseOffset(context, item);
+              },
+              // لا AppHeaderSnap: الرأس طويل ومحتواه يمرّ كاملاً تحت الشريط، فإكمال طيّه وحده كان يقفز بالصفحة.
               builder: (context, collapsed) => NestedScrollView(
                 headerSliverBuilder: (context, inner) => [
                   // الجزء المثبّت (الشريط والتبويبات) يُحسب في كل تبويب ([AppNestedTabScrollView]).
                   SliverOverlapAbsorber(
                     handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-                    sliver: SliverAppBar(
-                      expandedHeight: AppDetailHero.expandedHeight(context, avatarSize: InstituteDetailHero.logoSize),
-                      pinned: true,
-                      backgroundColor: AppColors.surface,
-                      iconTheme: HeroAppBarStyle.icons(collapsed),
-                      actionsIconTheme: HeroAppBarStyle.icons(collapsed),
-                      titleTextStyle: HeroAppBarStyle.title(collapsed),
-                      systemOverlayStyle: HeroAppBarStyle.overlay(collapsed),
-                      // العنوان في الشريط يظهر بعد انطواء الرأس فقط: وهو مفتوح يعرض الرأس الاسم تحت الشعار.
-                      title: AnimatedOpacity(
-                        opacity: collapsed ? 1 : 0,
-                        duration: AppMotion.fast,
-                        child: Obx(
-                          () => Text(
-                            controller.institute.value?.name ?? 'institute_details'.tr,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                      flexibleSpace: FlexibleSpaceBar(
-                        background: Obx(() {
-                          final item = controller.institute.value;
-                          return item != null
-                              ? InstituteDetailHero(institute: item)
-                              : const DecoratedBox(decoration: BoxDecoration(gradient: AppGradients.category));
-                        }),
-                      ),
-                      bottom: PreferredSize(
-                        preferredSize: const Size.fromHeight(60),
-                        child: ColoredBox(
-                          color: AppColors.surface,
-                          child: Builder(
-                            builder: (context) => Padding(
-                              padding: AppTabBarSection.padding,
-                              child: AppSegmentedTabBar(
-                                controller: DefaultTabController.of(context),
-                                tabs: [
-                                  Tab(text: 'tab_info'.tr),
-                                  Tab(text: 'tab_courses'.tr),
-                                  Tab(text: 'tab_instructors'.tr),
-                                  Tab(text: 'tab_reviews'.tr),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    sliver: _InstituteHeaderBar(controller: controller, collapsed: collapsed),
                   ),
                 ],
                 // لكل تبويب موضع تمريره المحفوظ (يعود إليه حين يُبنى من جديد). لا keep-alive: NestedScrollView
@@ -254,19 +210,145 @@ class InstituteDetailsView extends GetView<InstituteDetailsController> {
   }
 }
 
+/// الشريط العلوي الممتد وتبويباته. وصول بيانات المعهد يغيّر الرأس وارتفاعه، والتبويبات ([_tabs]) تبقى
+/// الودجت نفسه فلا تُبنى من جديد معه.
+class _InstituteHeaderBar extends StatefulWidget {
+  const _InstituteHeaderBar({required this.controller, required this.collapsed});
+
+  final InstituteDetailsController controller;
+  final bool collapsed;
+
+  @override
+  State<_InstituteHeaderBar> createState() => _InstituteHeaderBarState();
+}
+
+class _InstituteHeaderBarState extends State<_InstituteHeaderBar> {
+  late PreferredSizeWidget _tabs = _buildTabs();
+
+  @override
+  void didUpdateWidget(_InstituteHeaderBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _tabs = _buildTabs();
+  }
+
+  PreferredSizeWidget _buildTabs() => PreferredSize(
+    preferredSize: const Size.fromHeight(AppDetailHero.tabBarHeight),
+    child: ColoredBox(
+      color: AppColors.surface,
+      child: Builder(
+        builder: (context) => Padding(
+          padding: AppTabBarSection.padding,
+          child: AppSegmentedTabBar(
+            controller: DefaultTabController.of(context),
+            tabs: [
+              Tab(text: 'tab_info'.tr),
+              Tab(text: 'tab_courses'.tr),
+              Tab(text: 'tab_instructors'.tr),
+              Tab(text: 'tab_reviews'.tr),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final collapsed = widget.collapsed;
+    return Obx(() {
+      final institute = widget.controller.institute.value;
+      final coursesCount = widget.controller.displayedCoursesCount;
+      return SliverAppBar(
+        expandedHeight: institute == null ? null : InstituteDetailHero.expandedHeight(context, institute),
+        pinned: true,
+        backgroundColor: AppColors.surface,
+        // الغلاف مفتّح خلف شريط الحالة دائماً: أيقونات داكنة قبل الطيّ وبعده.
+        systemOverlayStyle: AppSystemUi.darkIcons,
+        automaticallyImplyLeading: false,
+        leading: (ModalRoute.of(context)?.canPop ?? false) ? _HeaderBackButton(floating: !collapsed) : null,
+        titleTextStyle: HeroAppBarStyle.title(true),
+        // الاسم في الشريط بعد انطواء الغلاف فقط: قبله ظاهر في الورقة.
+        title: ExcludeSemantics(
+          excluding: !collapsed,
+          child: AnimatedOpacity(
+            opacity: collapsed ? 1 : 0,
+            duration: AppMotion.fast,
+            child: ClippedText(institute?.name ?? 'institute_details'.tr, maxLines: 1),
+          ),
+        ),
+        flexibleSpace: Stack(
+          fit: StackFit.expand,
+          children: [
+            FlexibleSpaceBar(
+              collapseMode: CollapseMode.pin,
+              background: institute == null
+                  ? null
+                  : InstituteDetailHero(institute: institute, coursesCount: coursesCount),
+            ),
+            // خلفية الشريط بعد الطيّ: يمرّ محتوى الورقة تحتها لا تحت العنوان.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top + kToolbarHeight,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: collapsed ? 1 : 0,
+                  duration: AppMotion.fast,
+                  child: const ColoredBox(color: AppColors.surface),
+                ),
+              ),
+            ),
+          ],
+        ),
+        bottom: _tabs,
+      );
+    });
+  }
+}
+
+/// زر الرجوع: دائرة بيضاء فوق الغلاف ليُقرأ على أي صورة، وعادي بعد طيّه.
+class _HeaderBackButton extends StatelessWidget {
+  const _HeaderBackButton({required this.floating});
+
+  final bool floating;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: AnimatedContainer(
+        duration: AppMotion.fast,
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: floating ? Colors.white : Colors.white.withValues(alpha: 0),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Color.fromRGBO(26, 26, 46, floating ? 0.14 : 0),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: const Material(
+          type: MaterialType.transparency,
+          child: BackButton(color: AppColors.textPrimary),
+        ),
+      ),
+    );
+  }
+}
+
 class _InfoTab extends StatelessWidget {
   const _InfoTab({required this.controller});
   final InstituteDetailsController controller;
-
-  Future<void> _openMaps(double lat, double lng) => ExternalLauncher.openMaps(lat: lat, lng: lng);
 
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       final _ = localeRebuildToken;
       final institute = controller.institute.value;
-      final coords = JsonHelpers.normalizeLatLng(institute?.latitude, institute?.longitude);
-      final coursesCount = controller.displayedCoursesCount;
       final address = institute?.address?.trim();
       final showAddress = address != null && address.isNotEmpty && !JsonHelpers.looksLikeCoordinates(address);
 
@@ -286,42 +368,30 @@ class _InfoTab extends StatelessWidget {
                         institute?.description ?? 'institute_default_desc'.tr,
                         style: const TextStyle(color: AppColors.textSecondary, height: 1.45),
                       ),
-                      if (coursesCount > 0) ...[
-                        const SizedBox(height: 16),
-                        _StatChip(label: 'stat_courses'.tr, value: '$coursesCount'),
-                      ],
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on_rounded, color: AppColors.primary),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(institute?.city ?? '—', style: const TextStyle(fontWeight: FontWeight.w700)),
-                          ),
-                        ],
-                      ),
+                      // المدينة وعدد الدورات والتواصل والخريطة في رأس الصفحة.
                       if (showAddress) ...[
-                        const SizedBox(height: 8),
-                        Text(address, style: const TextStyle(color: AppColors.textSecondary)),
-                      ],
-                      if (coords != null) ...[
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton.icon(
-                            onPressed: () => _openMaps(coords.lat, coords.lng),
-                            icon: const Icon(Icons.map_outlined, size: 18),
-                            label: Text('open_in_maps'.tr),
-                          ),
+                        const Divider(height: 28, color: AppColors.borderNeutral),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.location_on_outlined, color: AppColors.primary, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                address,
+                                style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ],
                   ),
                 ),
                 // الدورات في تبويبها فقط.
-                if (institute != null && institute.hasContact) ...[
+                if (institute != null && _InstituteLinksCard.hasLinks(institute)) ...[
                   const SizedBox(height: 14),
-                  _InstituteContactCard(institute: institute),
+                  _InstituteLinksCard(institute: institute),
                 ],
               ],
             ),
@@ -332,26 +402,18 @@ class _InfoTab extends StatelessWidget {
   }
 }
 
-class _InstituteContactCard extends StatelessWidget {
-  const _InstituteContactCard({required this.institute});
+/// روابط المعهد (الموقع وحسابات التواصل). الاتصال وواتساب والخريطة في رأس الصفحة.
+class _InstituteLinksCard extends StatelessWidget {
+  const _InstituteLinksCard({required this.institute});
+
+  static bool hasLinks(InstituteModel institute) =>
+      institute.website != null || institute.facebook != null || institute.instagram != null;
 
   final InstituteModel institute;
 
   @override
   Widget build(BuildContext context) {
     final actions = <({IconData icon, String label, VoidCallback onTap})>[
-      if (institute.phone != null)
-        (
-          icon: Icons.call_rounded,
-          label: 'contact_call'.tr,
-          onTap: () => ExternalLauncher.callOrCopy(institute.phone!),
-        ),
-      if (institute.whatsapp != null)
-        (
-          icon: Icons.chat_rounded,
-          label: 'contact_whatsapp'.tr,
-          onTap: () => ExternalLauncher.openWhatsApp(institute.whatsapp!),
-        ),
       if (institute.website != null)
         (
           icon: Icons.language_rounded,
@@ -516,33 +578,5 @@ class _InstructorsTab extends StatelessWidget {
         ],
       );
     });
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(color: AppColors.indicatorFill, borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl, color: AppColors.primaryInk),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: AppTextSize.xs, color: AppColors.textSecondary),
-          ),
-        ],
-      ),
-    );
   }
 }

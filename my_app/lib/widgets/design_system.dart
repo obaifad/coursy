@@ -14,6 +14,7 @@ import 'motion/chalk_sketch.dart';
 import 'app_loading.dart';
 import 'app_widgets.dart';
 import '../core/locale/plural.dart';
+import 'clipped_text.dart';
 
 export 'app_loading.dart';
 export 'motion/stagger_entrance.dart';

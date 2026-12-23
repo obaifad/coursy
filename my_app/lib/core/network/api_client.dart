@@ -51,7 +51,8 @@ class ApiClient extends GetxService {
     '/student/register',
     '/student/logout',
     '/logout',
-    '/student/password/',
+    '/student/password/forgot',
+    '/student/password/reset',
     '/student/devices',
   ];
   CancelToken _readCancelToken = CancelToken();

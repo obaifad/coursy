@@ -20,6 +20,7 @@ import '../../../core/navigation/app_navigation.dart';
 import '../../../core/storage/token_storage.dart';
 import '../controllers/root_controller.dart';
 import '../../../theme/app_motion.dart';
+import '../../../widgets/clipped_text.dart';
 
 class RootView extends GetView<RootController> {
   const RootView({super.key});
@@ -300,10 +301,9 @@ class _SideNavButton extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                ClippedText(
                   label,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: AppFonts.tajawal(
                     fontSize: AppTextSize.xs,

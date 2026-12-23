@@ -10,6 +10,7 @@ import '../theme/app_colors.dart';
 
 import '../theme/app_fonts.dart';
 import '../core/utils/app_toast.dart';
+import 'clipped_text.dart';
 
 /// نافذة منبثقة عند انتهاء فترة التسجيل في الدورة، أو اكتمال مقاعدها (نفس النافذة مع رقم المعهد).
 class RegistrationClosedDialog extends StatelessWidget {
@@ -91,10 +92,9 @@ class RegistrationClosedDialog extends StatelessWidget {
                         const Icon(Icons.calendar_today_rounded, size: 16, color: AppColors.warningStrong),
                         const SizedBox(width: 8),
                         Flexible(
-                          child: Text(
+                          child: ClippedText(
                             'registration_closed_deadline'.trParams({'date': JsonHelpers.formatDisplayDate(deadline)}),
                             maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: AppTextSize.xs,
                               fontWeight: FontWeight.w700,
@@ -127,10 +127,9 @@ class RegistrationClosedDialog extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
+                      ClippedText(
                         course.institute,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: AppTextSize.lg, fontWeight: FontWeight.w800),
                       ),
                       if (contact != null) ...[

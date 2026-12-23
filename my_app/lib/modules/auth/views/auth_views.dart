@@ -1,24 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../theme/app_fonts.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/locale/locale_rebuild.dart';
-import '../../../core/responsive/responsive.dart';
-import '../../../core/utils/external_launcher.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_system_ui.dart';
 import '../../../widgets/design_system.dart';
 import '../controllers/auth_controller.dart';
-import '../controllers/forgot_password_controller.dart';
 import '../widgets/auth_split_layout.dart';
 import '../widgets/login_hero_header.dart';
 import '../widgets/login_page_metrics.dart';
 import '../widgets/register_form_widgets.dart';
+
+export 'forgot_password_view.dart';
 
 class LoginView extends GetView<AuthController> {
   const LoginView({super.key});
@@ -173,17 +171,14 @@ class _LoginFormBody extends GetView<AuthController> {
           elevated: !flatCard,
           child: Column(
             children: [
-              // «البريد الإلكتروني أو رقم الهاتف» ومثاله كانا يُقصّان («…الهـ») على هاتف 1080px:
-              // نص أقصر ومثال أقصر بخط أصغر قليلاً.
-              _CompactHint(
-                child: RegisterFloatingField(
-                  controller: controller.loginIdController,
-                  label: 'login_identifier_short'.tr,
-                  hint: 'login_identifier_hint_short'.tr,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  prefixIcon: Icons.person_outline_rounded,
-                ),
+              // نص ومثال قصيران: الأطول كان يُقصّ على هاتف 1080px.
+              RegisterFloatingField(
+                controller: controller.loginIdController,
+                label: 'login_identifier_short'.tr,
+                hint: 'login_identifier_hint_short'.tr,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                prefixIcon: Icons.person_outline_rounded,
               ),
               SizedBox(height: metrics.fieldGap),
               Obx(
@@ -225,24 +220,6 @@ class _LoginFormBody extends GetView<AuthController> {
         SizedBox(height: metrics.sectionGap),
         Center(child: _CreateAccountLink()),
       ],
-    );
-  }
-}
-
-/// مثال الحقل (يظهر عند التركيز والحقل فارغ) بخط 13 بدل 15 كي يتسع في عرض الحقل على الهواتف الشائعة.
-class _CompactHint extends StatelessWidget {
-  const _CompactHint({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Theme(
-      data: theme.copyWith(
-        inputDecorationTheme: theme.inputDecorationTheme.copyWith(hintStyle: const TextStyle(fontSize: AppTextSize.sm)),
-      ),
-      child: child,
     );
   }
 }
@@ -350,191 +327,6 @@ class _WebLoginHint extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class ForgotPasswordView extends GetView<ForgotPasswordController> {
-  const ForgotPasswordView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
-      appBar: AppBar(title: Text('forgot_title'.tr)),
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppGradients.screenBg),
-        child: AppMaxWidth(
-          maxWidth: ResponsiveModals.dialogMaxWidth(context),
-          child: Obx(() {
-            final _ = localeRebuildToken;
-            final codeStep = controller.step.value == 1;
-            return ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + context.keyboardInset),
-              children: [
-                const Icon(Icons.lock_reset_rounded, size: 56, color: AppColors.primary),
-                const SizedBox(height: 12),
-                Text(
-                  (codeStep ? 'reset_code_heading' : 'forgot_login_heading').tr,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  codeStep
-                      // البريد مخفياً من الخادم؛ لحساب غير معروف لا عنوان، فنص عام.
-                      ? (controller.destination.value == null
-                            ? 'reset_code_desc_generic'.tr
-                            : 'reset_code_desc'.trParams({'email': controller.destination.value!}))
-                      : 'forgot_login_desc'.tr,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textSecondary, height: 1.5),
-                ),
-                const SizedBox(height: 20),
-                SoftCard(
-                  child: codeStep ? _ResetStep(controller: controller) : _EmailStep(controller: controller),
-                ),
-              ],
-            );
-          }),
-        ),
-      ),
-    );
-  }
-}
-
-/// كل خطوة داخل Obx خاص بها: قراءات `.value` هنا لا يتتبّعها Obx الأب (يُبنى هذا الويدجت لاحقاً)،
-/// فكان الزر يبقى في حالة التحميل والأخطاء والعدّاد لا تتحدّث.
-class _EmailStep extends StatelessWidget {
-  const _EmailStep({required this.controller});
-  final ForgotPasswordController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(
-      () => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: controller.loginController,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.done,
-            textDirection: TextDirection.ltr,
-            autofillHints: const [AutofillHints.username],
-            onChanged: (_) {
-              controller.clearError('login');
-              controller.noResetChannel.value = false;
-            },
-            onSubmitted: (_) => controller.sendCode(),
-            decoration: RegisterDecor.fieldDecoration(
-              label: 'login_identifier_short'.tr,
-              hint: 'login_identifier_hint'.tr,
-              errorText: controller.errors['login'],
-              prefixIcon: const Icon(Icons.person_outline_rounded, color: AppColors.primary),
-            ),
-          ),
-          const SizedBox(height: 16),
-          RegisterGradientButton(
-            label: 'send_reset_code'.tr,
-            loading: controller.isSending.value,
-            onPressed: controller.isSending.value ? null : controller.sendCode,
-          ),
-          const SizedBox(height: 8),
-          // الرمز يصل إلى بريد الحساب؛ الحساب بلا بريد يتواصل معنا (يبرز حين يرد الخادم بذلك).
-          controller.noResetChannel.value
-              ? OutlinedButton.icon(
-                  onPressed: () => ExternalLauncher.openWebPage(ApiConfig.contactUrl),
-                  icon: const Icon(Icons.support_agent_rounded),
-                  label: Text('contact_us'.tr),
-                )
-              : TextButton(
-                  onPressed: () => ExternalLauncher.openWebPage(ApiConfig.contactUrl),
-                  child: Text('no_email_contact_us'.tr, textAlign: TextAlign.center),
-                ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ResetStep extends StatelessWidget {
-  const _ResetStep({required this.controller});
-  final ForgotPasswordController controller;
-
-  @override
-  Widget build(BuildContext context) => Obx(() => _build(context));
-
-  Widget _build(BuildContext context) {
-    final hidden = controller.hidePassword.value;
-    final waiting = controller.resendIn.value;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: controller.codeController,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.next,
-          textDirection: TextDirection.ltr,
-          autofillHints: const [AutofillHints.oneTimeCode],
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-          onChanged: (_) => controller.clearError('code'),
-          decoration: RegisterDecor.fieldDecoration(
-            label: 'reset_code_label'.tr,
-            errorText: controller.errors['code'],
-            prefixIcon: const Icon(Icons.pin_outlined, color: AppColors.primary),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: controller.passwordController,
-          obscureText: hidden,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.newPassword],
-          onChanged: (_) => controller.clearError('password'),
-          decoration: RegisterDecor.fieldDecoration(
-            label: 'new_password_label'.tr,
-            errorText: controller.errors['password'],
-            prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
-            suffixIcon: IconButton(
-              tooltip: 'toggle_password_visibility'.tr,
-              onPressed: controller.hidePassword.toggle,
-              icon: Icon(hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: controller.confirmController,
-          obscureText: hidden,
-          textInputAction: TextInputAction.done,
-          onChanged: (_) => controller.clearError('password_confirmation'),
-          onSubmitted: (_) => controller.resetPassword(),
-          decoration: RegisterDecor.fieldDecoration(
-            label: 'confirm_password'.tr,
-            errorText: controller.errors['password_confirmation'],
-            prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.primary),
-          ),
-        ),
-        const SizedBox(height: 16),
-        RegisterGradientButton(
-          label: 'reset_password_button'.tr,
-          loading: controller.isResetting.value,
-          onPressed: controller.isResetting.value ? null : controller.resetPassword,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            TextButton(onPressed: controller.editLogin, child: Text('change_login'.tr)),
-            TextButton(
-              onPressed: waiting > 0 || controller.isSending.value ? null : controller.sendCode,
-              child: Text(waiting > 0 ? 'resend_after'.trParams({'sec': '$waiting'}) : 'resend_otp'.tr),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

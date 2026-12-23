@@ -66,12 +66,13 @@ class AccountVerificationController extends GetxController {
 
   void useEmail() => _email.isEmpty ? channel.value = VerificationChannel.addEmail : _openEmail();
 
-  void _openEmail({bool send = false}) {
+  /// الرمز يُرسل عند الفتح: بلا زر يضغطه من ينتظر رسالة لم تُطلب بعد.
+  void _openEmail() {
     Get.put(
       EmailVerificationController(
         initialEmail: _email,
         openedFromRegister: true,
-        sendOnOpen: send,
+        sendOnOpen: true,
         mandatory: true,
         onLogout: logout,
       ),
@@ -84,7 +85,7 @@ class AccountVerificationController extends GetxController {
     final errors = await _profile.changeEmail(value, currentPassword);
     if (errors != null || isClosed) return errors;
     _email = value.trim();
-    _openEmail(send: true);
+    _openEmail();
     return null;
   }
 

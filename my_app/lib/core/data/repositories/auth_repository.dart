@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../utils/reset_identifier.dart';
 import '../../config/app_debug_log.dart';
 import '../../config/app_flags.dart';
 import '../../models/register_payload.dart';
@@ -20,12 +21,14 @@ class OtpSendResult {
   final String? debugCode;
 }
 
-/// رد «نسيت كلمة المرور»: [destination] البريد مخفياً (`d***@coursy.sy`)، أو null لحساب غير معروف.
+/// رد «نسيت كلمة المرور»: القناة التي أرسل الخادم إليها فعلاً و[destination] مخفياً. [channel] null: لم يُرسل
+/// شيء (الخادم الأقدم يرد 200 برسالة عامة لحساب غير موجود) فلا يُعرض «تم الإرسال».
 class PasswordResetSent {
-  const PasswordResetSent({this.message, this.destination});
+  const PasswordResetSent({this.channel, this.destination, this.resendAfterSeconds});
 
-  final String? message;
+  final ResetChannel? channel;
   final String? destination;
+  final int? resendAfterSeconds;
 }
 
 class AuthRepository extends GetxService {
@@ -200,25 +203,29 @@ class AuthRepository extends GetxService {
     _printTokenForDebug('auth', token);
   }
 
-  /// يرسل رمز إعادة تعيين كلمة المرور (6 أرقام). [login] رقم هاتف أو بريد؛ الرمز يصل دائماً إلى بريد
-  /// الحساب، والخادم يعيد عنوانه مخفياً (`destination`). حساب بلا بريد: 422 برمز `no_reset_channel`.
-  Future<PasswordResetSent> requestPasswordReset(String login) {
-    return _client.handle(() => _client.post(ApiEndpoints.studentPasswordForgot, data: {'login': login.trim()}), (
-      data,
-    ) {
-      final body = normalizeApiBody(data);
-      if (body is! Map) return const PasswordResetSent();
-      final destination = body['destination']?.toString().trim() ?? '';
-      return PasswordResetSent(
-        message: body['message']?.toString(),
-        destination: destination.isEmpty || destination == 'null' ? null : destination,
-      );
-    });
+  /// يطلب رمز استعادة (6 أرقام) على قناة [identifier] وحدها: SMS للرقم، والبريد للبريد.
+  Future<PasswordResetSent> requestPasswordReset(ResetIdentifier identifier) {
+    return _client.handle(
+      () => _client.post(
+        ApiEndpoints.studentPasswordForgot,
+        data: {'login': identifier.value, 'channel': identifier.channel.name},
+      ),
+      (data) {
+        final body = normalizeApiBody(data);
+        if (body is! Map) return const PasswordResetSent();
+        final destination = body['destination']?.toString().trim() ?? '';
+        return PasswordResetSent(
+          channel: ResetChannel.fromApi(body['channel']),
+          destination: destination.isEmpty || destination == 'null' ? null : destination,
+          resendAfterSeconds: int.tryParse('${body['resend_after_seconds']}'),
+        );
+      },
+    );
   }
 
-  /// يعيّن كلمة مرور جديدة بالرمز ([login] نفس ما أُرسل به الرمز). الخادم يسجّل خروج الطالب من كل الأجهزة.
+  /// يعيّن كلمة مرور جديدة بالرمز ([identifier] نفس ما أُرسل به الرمز). الخادم يسجّل خروج الطالب من كل الأجهزة.
   Future<void> resetPassword({
-    required String login,
+    required ResetIdentifier identifier,
     required String code,
     required String password,
     required String passwordConfirmation,
@@ -227,13 +234,34 @@ class AuthRepository extends GetxService {
       () => _client.post(
         ApiEndpoints.studentPasswordReset,
         data: {
-          'login': login.trim(),
+          'login': identifier.value,
+          'channel': identifier.channel.name,
           'code': code,
           'password': password,
           'password_confirmation': passwordConfirmation,
         },
       ),
       (data) => data,
+    );
+  }
+
+  /// كلمة مرور جديدة لطالب داخل حسابه. الجلسة الحالية تبقى، وباقي الأجهزة تخرج. الأخطاء: 422 على
+  /// `current_password` أو `password`، و429.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    await _client.handle(
+      () => _client.post(
+        ApiEndpoints.studentPasswordChange,
+        data: {
+          'current_password': currentPassword,
+          'password': password,
+          'password_confirmation': passwordConfirmation,
+        },
+      ),
+      (data) => null,
     );
   }
 

@@ -89,10 +89,14 @@ void main() {
       await tester.pump();
       expect(find.text('resend_otp'), findsOneWidget);
 
-      expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.visibility_off_rounded));
+      // زر إظهار مستقل لكل من الحقلين.
+      expect(find.byIcon(Icons.visibility_off_rounded), findsNWidgets(2));
+      await tester.ensureVisible(find.byIcon(Icons.visibility_off_rounded).last);
+      await tester.tap(find.byIcon(Icons.visibility_off_rounded).last);
       await tester.pump();
       expect(find.byIcon(Icons.visibility_rounded), findsOneWidget);
+      expect(c.hideConfirm.value, isFalse);
+      expect(c.hidePassword.value, isTrue);
     });
   });
 

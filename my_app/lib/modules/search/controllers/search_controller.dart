@@ -187,6 +187,11 @@ class SearchPageController extends GetxController with LatestLoadGuard, SettledL
     if (queryController.text == queryText.value) return;
     browsingAll.value = false;
     queryText.value = queryController.text;
+    // التحميل يبدأ مع أول حرف لا بعد المهلة: كانت «لا توجد نتائج» تومض قبل أن يبدأ البحث.
+    // والبحث السابق يُلغى هنا كي لا تُطفئ عودته التحميل أو تعرض نتائج نص قديم.
+    beginLoad();
+    _searchCancel = _renew(_searchCancel);
+    isSearching.value = hasQuery;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 360), () => runSearch(resetPage: true, saveRecent: false));
   }

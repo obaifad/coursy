@@ -79,10 +79,9 @@ class _StickyStrikethroughPrice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(
+    final text = ClippedText(
       label,
       maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       style: const TextStyle(
         color: AppColors.textSecondary,
         fontSize: AppTextSize.xs,

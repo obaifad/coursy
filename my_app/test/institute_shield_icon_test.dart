@@ -6,7 +6,7 @@ import 'package:my_app/widgets/design_system.dart';
 
 import 'layout/layout_harness.dart';
 
-/// شارة «الأعلى تقييماً» (تقييم 4.5 فأكثر) بأيقونة درع التوثيق لا الكأس، في بطاقة القائمة وبطاقة الرئيسية.
+/// شارة «الأعلى تقييماً» (تقييم 4.5 فأكثر) بأيقونة درع التوثيق لا الكأس، في بطاقة القائمة. بطاقة الرئيسية تعرض التقييم نفسه، أو لا شيء.
 /// في بطاقة القائمة الدرع أخضر: البرتقالي لنجمة التقييم بجانبه.
 InstituteModel _institute(double rating) => InstituteModel.fromJson({
   'id': 5,
@@ -45,9 +45,30 @@ void main() {
     expect(find.byIcon(Icons.emoji_events_rounded), findsNothing);
   });
 
-  testWidgets('home card: top-rated chip uses the shield', (tester) async {
-    await pump(tester, SizedBox(height: 260, child: InstituteMiniCard(institute: _institute(4.8))));
-    expect(find.byIcon(Icons.verified_user_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.emoji_events_rounded), findsNothing);
+  testWidgets('home card: the rating is a star chip on the cover', (tester) async {
+    await pump(tester, Center(child: InstituteMiniCard(institute: _institute(4.8))));
+    expect(find.text('4.8'), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+    expect(find.text('معهد'), findsOneWidget, reason: 'no cover image: the name must stay visible');
+  });
+
+  testWidgets('home card: no rating shows nothing at all', (tester) async {
+    await pump(tester, Center(child: InstituteMiniCard(institute: _institute(0))));
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+    expect(find.byIcon(Icons.star_outline_rounded), findsNothing);
+    expect(find.text('لا تقييمات بعد'), findsNothing);
+    expect(find.text('0.0'), findsNothing);
+  });
+
+  testWidgets('home card: the name is not written over a cover image', (tester) async {
+    final institute = InstituteModel.fromJson({
+      'id': 6,
+      'name_ar': 'معهد',
+      'name_en': 'Institute',
+      'cover_image': 'https://example.com/cover.png',
+    });
+    expect(institute.resolvedCoverImageUrl, isNotNull);
+    await pump(tester, Center(child: InstituteMiniCard(institute: institute)));
+    expect(find.text('معهد'), findsNothing);
   });
 }

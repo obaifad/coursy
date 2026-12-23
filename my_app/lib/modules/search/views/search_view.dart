@@ -18,6 +18,7 @@ import '../../../widgets/design_system.dart';
 import '../../auth/widgets/register_form_widgets.dart';
 import '../controllers/search_controller.dart';
 import '../../../core/locale/plural.dart';
+import '../../../widgets/clipped_text.dart';
 
 /// مستويات الدورة وأنواع الدراسة التي يقبلها البحث — قيمة الخادم ومفتاح الترجمة.
 const _levelOptions = [
@@ -324,7 +325,7 @@ class _SearchFieldState extends State<_SearchField> {
                     fontSize: AppTextSize.sm,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
-                  ),
+                  ).copyWith(overflow: TextOverflow.clip),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -879,7 +880,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     },
                     child: previewing
                         ? const SizedBox(width: 22, height: 22, child: AppInlineLoader(size: 22, color: Colors.white))
-                        : Text(_submitLabel(count), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        : ClippedText(_submitLabel(count), maxLines: 1),
                   );
                 }),
               ),

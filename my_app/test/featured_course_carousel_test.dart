@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_app/core/models/app_models.dart';
 import 'package:my_app/modules/home/widgets/featured_course_carousel.dart';
 
+import 'layout/layout_harness.dart';
 import 'layout/sample_data.dart';
 
 CourseModel _course(int id, {String? discount, String price = '100000', bool featured = true}) {
@@ -79,7 +80,7 @@ void main() {
     await tester.pumpWidget(_host(courses, onOpen: (c) => opened.add(c.id)));
     final shown = _centeredCourseId(tester);
 
-    await tester.tap(find.byTooltip('book_now').hitTestable().first);
+    await tester.tap(find.text('banner_details').hitTestable().first);
     await tester.pump();
     await tester.tapAt(tester.getCenter(find.byType(FeaturedCourseCarousel)) + const Offset(0, -40));
     await tester.pump();
@@ -128,6 +129,86 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('capsule date', () {
+    final now = DateTime(2026, 12, 23, 15);
+    ({String labelKey, DateTime date})? of(Map<String, dynamic> json) =>
+        courseBannerDate(CourseModel.fromJson({'id': 1, 'title_ar': 'دورة', ...json}), now: now);
+
+    test('a registration deadline comes first', () {
+      final d = of({
+        'start_date': '2027-01-13',
+        'end_date': '2027-01-20',
+        'registration_deadline': '2027-01-10T00:00:00.000000Z',
+      });
+      expect(d, (labelKey: 'banner_registration_ends', date: DateTime(2027, 1, 10)));
+      expect(
+        of({'start_date': '2027-01-13', 'registration_deadline': '2026-12-23'})!.labelKey,
+        'banner_registration_ends',
+        reason: 'the last day still counts',
+      );
+    });
+
+    test('no deadline (or a past one): the start date', () {
+      expect(of({'start_date': '2027-04-17', 'end_date': '2027-05-17'}), (
+        labelKey: 'starts_on',
+        date: DateTime(2027, 4, 17),
+      ));
+      expect(of({'start_date': '2027-04-17'})!.labelKey, 'starts_on');
+      expect(of({'start_date': '2027-01-13', 'registration_deadline': '2026-12-20'})!.labelKey, 'starts_on');
+      expect(of({'start_date': '2026-12-23'})!.labelKey, 'starts_on', reason: 'today');
+      expect(of({'start_date': '2026-12-01', 'end_date': '2027-05-31'})!.labelKey, 'banner_started_on');
+    });
+
+    test('a single session: its date, even with a deadline', () {
+      expect(of({'start_date': '2026-12-24', 'sessions_count': 1, 'registration_deadline': '2026-12-24'}), (
+        labelKey: 'banner_session_date',
+        date: DateTime(2026, 12, 24),
+      ));
+      expect(of({'start_date': '2026-12-24', 'end_date': '2026-12-24'})!.labelKey, 'banner_session_date');
+    });
+
+    test('no dates: nothing', () => expect(of({}), isNull));
+  });
+
+  testWidgets('the capsule shows the date day-first, and only the button without one', (tester) async {
+    final dated = CourseModel.fromJson({'id': 1, 'title_ar': 'دورة رقم 1', 'start_date': '2099-04-07'});
+    await tester.pumpWidget(_host([dated]));
+    expect(find.textContaining('07/04/2099'), findsOneWidget);
+    expect(find.textContaining('starts_on'), findsOneWidget);
+    expect(find.textContaining('banner_discount'), findsNothing);
+
+    await tester.pumpWidget(_host([_course(2)]));
+    await tester.pump();
+    expect(find.byIcon(Icons.calendar_today_rounded), findsNothing);
+    expect(find.text('banner_details'), findsOneWidget);
+  });
+
+  testWidgets('the longest Arabic label fits a 360dp phone at full size', (tester) async {
+    await loadAuditFonts();
+    tester.view.physicalSize = const Size(360 * 2, 640 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final course = CourseModel.fromJson({
+      'id': 1,
+      'title_ar': 'دورة',
+      'start_date': '2099-10-28',
+      'registration_deadline': '2099-10-28',
+    });
+    await tester.pumpWidget(
+      auditApp(
+        child: FeaturedCourseCarousel(courses: [course], onOpenCourse: (_) {}),
+        locale: 'ar',
+        scale: 1,
+        boundaryKey: GlobalKey(),
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('ينتهي التسجيل'), findsOneWidget);
+    final box = find.ancestor(of: find.text('التفاصيل'), matching: find.byType(FittedBox)).first;
+    final natural = tester.renderObject<RenderBox>(find.descendant(of: box, matching: find.byType(Container)).first);
+    expect(natural.size.width, lessThanOrEqualTo(tester.getSize(box).width), reason: 'the capsule was scaled down');
   });
 
   test('discountPercent is derived from the real prices', () {

@@ -27,6 +27,7 @@ import '../../../core/locale/plural.dart';
 import '../../../theme/app_motion.dart';
 
 import '../../../theme/app_fonts.dart';
+import '../../../widgets/clipped_text.dart';
 part 'course_details/header_widgets.dart';
 part 'course_details/info_tabs.dart';
 part 'course_details/reviews_tab.dart';
@@ -280,7 +281,7 @@ SliverAppBar _buildCourseHeroSliver({
     title: AnimatedOpacity(
       opacity: showTitleInBar ? 1 : 0,
       duration: AppMotion.fast,
-      child: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: ClippedText(item.title, maxLines: 1),
     ),
     actions: [
       // نفس زر بطاقات الدورات (دائرة زجاجية + نبضة)، بتمويه حقيقي هنا فوق صورة الغلاف.

@@ -300,10 +300,9 @@ class _TicketImage extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: 4),
-                  child: Text(
+                  child: ClippedText(
                     badge,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: AppFonts.tajawal(
                       color: Colors.white,
                       fontSize: compact ? AppTextSize.xs : AppTextSize.xs,
@@ -335,9 +334,8 @@ class _CategoryLevelLine extends StatelessWidget {
     final style = AppFonts.tajawal(fontSize: AppTextSize.xs, fontWeight: FontWeight.w700, height: 1.3);
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Text.rich(
+      child: ClippedText.rich(
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         TextSpan(
           style: style,
           children: [
@@ -410,10 +408,9 @@ class _RatingLine extends StatelessWidget {
           const Icon(Icons.star_outline_rounded, size: 15, color: AppColors.textHint),
           const SizedBox(width: 4),
           Flexible(
-            child: Text(
+            child: ClippedText(
               'no_ratings_yet'.tr,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppFonts.tajawal(
                 fontSize: AppTextSize.xs,
                 fontWeight: FontWeight.w600,
@@ -447,11 +444,10 @@ class _RatingLine extends StatelessWidget {
           if (count != null && count > 0) ...[
             const SizedBox(width: 3),
             Flexible(
-              child: Text(
+              child: ClippedText(
                 '($count)',
                 textDirection: TextDirection.ltr,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: AppFonts.tajawal(fontSize: AppTextSize.xs, color: AppColors.textHint, height: 1.2),
               ),
             ),
@@ -552,10 +548,9 @@ class _MetaItem extends StatelessWidget {
         Icon(item.icon, size: 15, color: AppColors.primary),
         const SizedBox(width: 5),
         Flexible(
-          child: Text(
+          child: ClippedText(
             item.text,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: AppFonts.tajawal(
               fontSize: AppTextSize.xs,
               fontWeight: FontWeight.w700,

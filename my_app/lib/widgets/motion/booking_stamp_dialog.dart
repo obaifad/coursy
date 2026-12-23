@@ -10,6 +10,7 @@ import '../../core/models/app_models.dart';
 import '../../core/utils/app_toast.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
+import '../clipped_text.dart';
 
 /// «ختم التذكرة»: بعد نجاح الحجز تظهر تذكرة الدورة، وينزل عليها ختم بنفسجي «تم الحجز» مع رجّة وهزّة خفيفة.
 ///
@@ -132,10 +133,9 @@ class _BookingStampDialogState extends State<BookingStampDialog> with SingleTick
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                ClippedText(
                   course.title,
                   maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: AppTextSize.xl,
@@ -145,10 +145,9 @@ class _BookingStampDialogState extends State<BookingStampDialog> with SingleTick
                 ),
                 if (course.institute.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(
+                  ClippedText(
                     course.institute,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: AppTextSize.sm),
                   ),
                 ],
@@ -205,11 +204,10 @@ class _BookingStampDialogState extends State<BookingStampDialog> with SingleTick
                     opacity: msg,
                     child: Transform.translate(
                       offset: Offset(0, 8 * (1 - msg)),
-                      child: Text(
+                      child: ClippedText(
                         'booking_success_msg'.tr,
                         textAlign: TextAlign.center,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: AppTextSize.sm, color: AppColors.textSecondary, height: 1.45),
                       ),
                     ),

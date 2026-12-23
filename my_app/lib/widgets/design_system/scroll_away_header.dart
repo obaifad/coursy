@@ -78,6 +78,7 @@ class AppPinnedBar extends StatefulWidget {
     required this.pinOffset,
     required this.child,
     this.padding = const EdgeInsets.only(top: 8, bottom: 10),
+    this.coverAbove = 0,
   });
 
   final ScrollController scrollController;
@@ -88,6 +89,9 @@ class AppPinnedBar extends StatefulWidget {
 
   /// حول الصف داخل الشريط.
   final EdgeInsets padding;
+
+  /// ما يُغطّى فوق الشريط بلون الصفحة: خلف زوايا الرأس المستديرة كانت تظهر أطراف البطاقات الملوّنة.
+  final double coverAbove;
 
   @override
   State<AppPinnedBar> createState() => _AppPinnedBarState();
@@ -132,6 +136,8 @@ class _AppPinnedBarState extends State<AppPinnedBar> {
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
         boxShadow: [
+          if (widget.coverAbove > 0)
+            BoxShadow(color: Theme.of(context).scaffoldBackgroundColor, offset: Offset(0, -widget.coverAbove)),
           BoxShadow(
             color: AppColors.primary.withValues(alpha: _pinned ? 0.10 : 0),
             blurRadius: 12,
@@ -149,7 +155,8 @@ class _AppPinnedBarState extends State<AppPinnedBar> {
 class CollapsingHeroScope extends StatefulWidget {
   const CollapsingHeroScope({super.key, required this.collapseOffset, required this.builder});
 
-  final double collapseOffset;
+  /// تُقرأ عند كل تمرير: قد يتغيّر ارتفاع الرأس بعد البناء (غلاف يصل مع التفاصيل).
+  final double Function() collapseOffset;
   final Widget Function(BuildContext context, bool collapsed) builder;
 
   @override
@@ -161,7 +168,7 @@ class _CollapsingHeroScopeState extends State<CollapsingHeroScope> {
 
   bool _onScroll(ScrollUpdateNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-    final collapsed = n.metrics.pixels >= widget.collapseOffset;
+    final collapsed = n.metrics.pixels >= widget.collapseOffset();
     if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
     return false;
   }
@@ -247,11 +254,10 @@ class AppDetailHeroContent extends StatelessWidget {
                   Expanded(
                     child: Align(
                       alignment: Alignment.topCenter,
-                      child: Text(
+                      child: ClippedText(
                         name,
                         maxLines: 2,
                         textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.tajawal(
                           color: Colors.white,
                           fontSize: AppTextSize.xxl,

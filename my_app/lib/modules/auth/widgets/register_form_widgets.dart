@@ -14,6 +14,7 @@ import '../../../widgets/interest_picker_sheet.dart';
 import 'login_page_metrics.dart';
 import '../../../core/utils/typed_date.dart';
 import '../../../theme/app_motion.dart';
+import '../../../widgets/clipped_text.dart';
 
 /// خلفية ناعمة متدرجة لشاشة التسجيل.
 abstract final class RegisterDecor {
@@ -67,9 +68,11 @@ abstract final class RegisterDecor {
   }) {
     final borderColor = focused ? AppColors.primary : AppColors.borderNeutral;
     return InputDecoration(
-      labelText: label,
+      label: ClippedText(label),
       hintText: hint,
       errorText: errorText,
+      // الافتراضي سطر واحد يقصّ الرسائل الطويلة.
+      errorMaxLines: 5,
       floatingLabelBehavior: FloatingLabelBehavior.auto,
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
@@ -220,11 +223,10 @@ class RegisterSegmentedProgress extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
+                  ClippedText(
                     _labels[i].tr,
                     textAlign: TextAlign.center,
                     maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                     style: AppFonts.tajawal(
                       fontSize: AppTextSize.xs,
                       fontWeight: active ? FontWeight.w700 : FontWeight.w500,
@@ -550,10 +552,9 @@ class RegisterCityPicker extends StatelessWidget {
               prefixIcon: const Icon(Icons.location_city_outlined, color: AppColors.primary),
               suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
             ),
-            child: Text(
+            child: ClippedText(
               selected?.name ?? 'pick_city'.tr,
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: AppFonts.tajawal(
                 fontWeight: FontWeight.w700,
                 color: selected == null ? AppColors.textSecondary : AppColors.textPrimary,
@@ -653,10 +654,9 @@ class RegisterInterestPicker extends StatelessWidget {
                   prefixIcon: const Icon(Icons.interests_rounded, color: AppColors.primary),
                   suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
                 ),
-                child: Text(
+                child: ClippedText(
                   summary,
                   maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: AppFonts.tajawal(
                     fontWeight: FontWeight.w700,
                     color: selectedIds.isEmpty ? AppColors.textSecondary : AppColors.textPrimary,

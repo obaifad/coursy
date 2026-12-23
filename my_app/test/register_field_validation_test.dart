@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:my_app/widgets/clipped_text.dart';
 import 'package:my_app/core/data/repositories/auth_repository.dart';
 import 'package:my_app/core/data/repositories/reference_repository.dart';
 import 'package:my_app/core/locale/app_translations.dart';
@@ -74,7 +75,7 @@ void main() {
 
   Finder field(TextEditingController text) => find.byWidgetPredicate((w) => w is TextField && w.controller == text);
   Finder labelled(String label) =>
-      find.byWidgetPredicate((w) => w is InputDecorator && w.decoration.labelText == label);
+      find.byWidgetPredicate((w) => w is InputDecorator && (w.decoration.label as ClippedText?)?.data == label);
   String? errorOf(WidgetTester tester, Finder decorated) {
     final own = decorated.evaluate().single.widget;
     final decorator = own is InputDecorator

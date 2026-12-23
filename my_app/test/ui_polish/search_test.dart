@@ -8,6 +8,7 @@ import 'package:my_app/core/locale/plural.dart';
 import 'package:my_app/modules/search/controllers/search_controller.dart';
 import 'package:my_app/modules/search/views/search_view.dart';
 import 'package:my_app/theme/app_colors.dart';
+import 'package:my_app/widgets/app_skeletons.dart';
 import 'package:my_app/widgets/app_widgets.dart';
 import 'package:my_app/widgets/design_system.dart';
 
@@ -22,6 +23,7 @@ class _RecordingSearch extends SearchRepository {
   _RecordingSearch(super.client, super.rating);
 
   final calls = <_Call>[];
+  Duration? delay;
 
   @override
   Future<SearchResult> search({
@@ -39,6 +41,7 @@ class _RecordingSearch extends SearchRepository {
     CancelToken? cancelToken,
   }) async {
     calls.add((query: query, scope: scope, level: level, cityId: cityId));
+    if (delay != null) await Future<void>.delayed(delay!);
     bool wants(SearchScope type) => scope == SearchScope.all || scope == type;
     final courses = level == null ? sampleCourses() : sampleCourses().take(1).toList();
     return SearchResult(
@@ -118,6 +121,37 @@ void main() {
       expect(repo.calls.map((call) => call.scope).toSet(), {SearchScope.courses, SearchScope.all});
       expect(c.countFor(SearchScope.instructors), _instructors);
       expect(c.countFor(SearchScope.courses), _courses);
+    });
+
+    testWidgets('typing shows loading at once, never "no results" before the search starts', (tester) async {
+      final (c, repo) = await _setUp();
+      await _pumpView(tester);
+      c.queryController.text = 'ف';
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(repo.calls, isEmpty, reason: 'still inside the debounce');
+      expect(c.isSearching.value, isTrue);
+      expect(find.text('search_no_results'.tr), findsNothing);
+      expect(find.byType(AppSliverRowListSkeleton), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(c.isSearching.value, isFalse);
+      expect(c.courses, isNotEmpty);
+    });
+
+    testWidgets('a slow older search cannot end the loading of newer text', (tester) async {
+      final (c, repo) = await _setUp();
+      repo.delay = const Duration(milliseconds: 200);
+      c.queryController.text = 'ف';
+      await tester.pump(const Duration(milliseconds: 370));
+      expect(repo.calls, hasLength(1));
+      c.queryController.text = 'في';
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(c.isSearching.value, isTrue);
+      expect(c.courses, isEmpty, reason: 'results of the older text are dropped');
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 210));
+      expect(c.isSearching.value, isFalse);
+      expect(c.courses, isNotEmpty);
     });
 
     testWidgets('clearing the query clears the counts', (tester) async {

@@ -7,6 +7,7 @@ import 'app_widgets.dart';
 import 'design_system.dart';
 
 import '../theme/app_fonts.dart';
+import 'clipped_text.dart';
 
 /// بطاقة تقييم موحّدة (صفحات الدورة والمدرّس والمعهد): صورة صاحب التقييم أو أول حرف من اسمه،
 /// الاسم، النجوم، واسم الدورة إن وُجد (تقييمات المدرّس والمعهد تشمل دوراتهما) أو «تقييم للمعهد». التقييم نجوم فقط: تعليق قديم إن أرسله الخادم لا يُعرض.
@@ -46,10 +47,9 @@ class ReviewCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    ClippedText(
                       name.isEmpty ? 'student'.tr : name,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Row(
@@ -96,10 +96,9 @@ class ReviewCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
+                  child: ClippedText(
                     course,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: AppTextSize.xs,
                       fontWeight: FontWeight.w500,

@@ -9,6 +9,7 @@ import '../../../core/models/app_models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../widgets/app_widgets.dart';
+import '../../../widgets/clipped_text.dart';
 
 /// تصنيفات الرئيسية: شبكة 4 أعمدة × صفّين. أكثر 7 تصنيفات دورات، والثامنة بطاقة «+X كل التصنيفات»
 /// حين يزيد العدد عن 8 (وإلا تُعرض كلها بلا بطاقة إضافية).
@@ -326,10 +327,9 @@ class _TileName extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       height: lines * lineHeight,
-      child: Text(
+      child: ClippedText(
         text,
         maxLines: lines,
-        overflow: TextOverflow.ellipsis,
         textAlign: TextAlign.center,
         style: fontScale < 1 ? style.copyWith(fontSize: style.fontSize! * fontScale) : style,
       ),

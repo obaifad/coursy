@@ -8,6 +8,7 @@ abstract final class ApiEndpoints {
   static const studentAccount = '/student/account';
   static const studentPasswordForgot = '/student/password/forgot';
   static const studentPasswordReset = '/student/password/reset';
+  static const studentPasswordChange = '/student/password/change';
   static const appConfig = '/app/config';
   static const studentSuggestedCourses = '/student/suggested-courses';
   static const studentEnrollments = '/student/enrollments';

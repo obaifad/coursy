@@ -129,10 +129,9 @@ class AppHomeSearchBar extends StatelessWidget {
               Icon(Icons.search_rounded, size: 22, color: AppColors.primary.withValues(alpha: 0.75)),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
+                child: ClippedText(
                   hint,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: AppFonts.tajawal(
                     fontSize: AppTextSize.md,
                     fontWeight: FontWeight.w500,
@@ -218,10 +217,9 @@ class CategoryHeaderBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                ClippedText(
                   category.name,
                   maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: AppTextSize.xl),
                 ),
                 const SizedBox(height: 6),

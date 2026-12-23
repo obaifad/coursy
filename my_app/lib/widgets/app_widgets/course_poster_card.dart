@@ -163,10 +163,9 @@ class _PosterBadge extends StatelessWidget {
         decoration: BoxDecoration(color: AppColors.textPrimary.withValues(alpha: 0.82), borderRadius: AppCorners.xs),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Text(
+          child: ClippedText(
             label,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: AppFonts.tajawal(
               color: Colors.white,
               fontSize: AppTextSize.xs,
@@ -218,10 +217,9 @@ class CourseRatingBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!course.hasRating) {
-      return Text(
+      return ClippedText(
         'rating_none_short'.tr,
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: AppFonts.tajawal(fontSize: AppTextSize.xs, fontWeight: FontWeight.w500, color: AppColors.textHint),
       );
     }
@@ -232,7 +230,7 @@ class CourseRatingBadge extends StatelessWidget {
         const Icon(Icons.star_rounded, size: 16, color: AppColors.ratingStar),
         const SizedBox(width: 2),
         Flexible(
-          child: Text.rich(
+          child: ClippedText.rich(
             TextSpan(
               text: course.rating.toStringAsFixed(1),
               style: AppFonts.tajawal(
@@ -255,7 +253,6 @@ class CourseRatingBadge extends StatelessWidget {
             ),
             textDirection: TextDirection.ltr,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
       ],

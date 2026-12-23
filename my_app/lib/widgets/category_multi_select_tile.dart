@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../core/models/app_models.dart';
 import '../theme/app_colors.dart';
 import 'interest_picker_sheet.dart';
+import 'clipped_text.dart';
 
 class CategoryMultiSelectTile extends StatelessWidget {
   const CategoryMultiSelectTile({
@@ -37,10 +38,9 @@ class CategoryMultiSelectTile extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: ClippedText(
                       summary,
                       maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         color: ids.isEmpty ? AppColors.textSecondary : AppColors.textPrimary,
@@ -61,7 +61,7 @@ class CategoryMultiSelectTile extends StatelessWidget {
         child: ListTile(
           leading: const Icon(Icons.interests_rounded, color: AppColors.primary),
           title: Text('interests_optional'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: ClippedText(summary, maxLines: 2),
           trailing: const Icon(Icons.keyboard_arrow_down_rounded),
           onTap: () => _showPicker(context, ids.toSet()),
         ),

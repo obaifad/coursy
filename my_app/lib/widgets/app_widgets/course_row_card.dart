@@ -1,7 +1,7 @@
 part of '../app_widgets.dart';
 
-/// الدورة كبطاقة صفّية ([AppRowCard]): الصورة في جهة البداية، العنوان والمعهد، ثم سطر يجمع
-/// المدة والتقييم في جهة البداية والسعر في جهة النهاية. للمفضلة ونتائج البحث.
+/// الدورة كبطاقة صفّية ([AppRowCard]): لوحة المادة ([CourseSubjectTile]) في جهة البداية، العنوان والمعهد، ثم سطر يجمع
+/// المدة والتقييم في جهة البداية والسعر في جهة النهاية. لنتائج البحث ودورات المعهد والمدرّس.
 class CourseRowCard extends StatelessWidget {
   const CourseRowCard({super.key, required this.course, this.onTap, this.trailing});
 
@@ -20,7 +20,7 @@ class CourseRowCard extends StatelessWidget {
 
     return AppRowCard(
       onTap: onTap,
-      leading: _CourseCardImage(course: course, borderRadius: BorderRadius.zero, fallbackSize: 26),
+      leading: CourseSubjectTile(subject: courseSubject(course), category: course.categoryName),
       title: AppRowTitle(course.title),
       trailing: trailing,
       subtitle: institute.isEmpty ? null : AppRowMeta(icon: Icons.apartment_rounded, text: institute),

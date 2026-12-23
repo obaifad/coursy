@@ -251,18 +251,12 @@ void main() {
       expect(find.byType(CourseBoardingCard), findsNothing);
     });
 
-    testWidgets('list cards with real course images: the image is never measured by IntrinsicHeight', (tester) async {
+    testWidgets('list cards with real course images show the subject tile, not the poster', (tester) async {
       await pumpCourses(tester, const CoursesView(), images: true);
       expect(tester.takeException(), isNull);
       final cards = find.byType(CourseListCard);
       expect(cards, findsWidgets);
-      final thumbs = find.descendant(
-        of: cards,
-        matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CourseCardImage'),
-      );
-      expect(thumbs, findsWidgets);
-      expect(find.descendant(of: thumbs.first, matching: find.byType(AppNetworkImage)), findsOneWidget);
-      expect(find.ancestor(of: thumbs.first, matching: find.byType(IntrinsicHeight)), findsNothing);
+      expect(find.descendant(of: cards.first, matching: find.byType(CourseSubjectTile)), findsOneWidget);
     });
 
     testWidgets('All Courses with real course images: Aurora renders them, no IntrinsicHeight', (tester) async {

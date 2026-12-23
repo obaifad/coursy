@@ -79,10 +79,9 @@ class AppHeroHeader extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
+                      ClippedText(
                         title,
                         maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.tajawal(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
@@ -92,10 +91,9 @@ class AppHeroHeader extends StatelessWidget {
                       ),
                       if (subtitle != null && !compact) ...[
                         const SizedBox(height: 4),
-                        Text(
+                        ClippedText(
                           subtitle!,
                           maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: AppFonts.tajawal(
                             color: Colors.white.withValues(alpha: 0.88),
                             fontSize: AppTextSize.sm,
