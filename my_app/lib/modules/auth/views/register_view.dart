@@ -7,6 +7,7 @@ import '../../../theme/app_fonts.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/locale/locale_rebuild.dart';
 import '../../../core/utils/external_launcher.dart';
+import '../../../core/utils/reset_identifier.dart';
 import '../../../core/responsive/responsive.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../routes/app_routes.dart';
@@ -93,6 +94,7 @@ class _FieldErrorText extends StatelessWidget {
 final List<TextInputFormatter> _maxLengthFormatters = [LengthLimitingTextInputFormatter(255)];
 
 final List<TextInputFormatter> _phoneInputFormatters = [
+  const AsciiDigitsFormatter(),
   FilteringTextInputFormatter.digitsOnly,
   LengthLimitingTextInputFormatter(10),
 ];
