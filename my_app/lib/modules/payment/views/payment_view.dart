@@ -7,6 +7,7 @@ import '../../../core/locale/locale_rebuild.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/models/json_helpers.dart';
 import '../../../core/responsive/responsive.dart';
+import '../../../core/utils/reset_identifier.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
@@ -428,7 +429,11 @@ class _SubmitCard extends GetView<PaymentController> {
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               textDirection: TextDirection.ltr,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(20)],
+              inputFormatters: [
+                const AsciiDigitsFormatter(),
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(20),
+              ],
               onChanged: (_) => controller.fieldError.value = null,
               onSubmitted: (_) => controller.submit(),
               decoration: RegisterDecor.fieldDecoration(
