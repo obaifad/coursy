@@ -119,7 +119,7 @@ class InstructorDetailsView extends GetView<InstructorDetailsController> {
                   ],
                   body: TabBarView(
                     children: [
-                      _InstructorInfoTab(instructor: item, totalCourses: controller.totalCourses.value),
+                      _InstructorInfoTab(instructor: item, controller: controller),
                       _InstructorCoursesTab(controller: controller),
                       _InstructorInstitutesTab(instructor: item),
                       _InstructorReviewsTab(controller: controller),
@@ -163,10 +163,10 @@ class _InstructorHeroAvatar extends StatelessWidget {
 }
 
 class _InstructorInfoTab extends StatelessWidget {
-  const _InstructorInfoTab({required this.instructor, required this.totalCourses});
+  const _InstructorInfoTab({required this.instructor, required this.controller});
 
   final InstructorModel? instructor;
-  final int totalCourses;
+  final InstructorDetailsController controller;
 
   @override
   Widget build(BuildContext context) {
@@ -245,7 +245,14 @@ class _InstructorInfoTab extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _StatChip(label: 'stat_courses'.tr, value: '$totalCourses'),
+                    // Obx هنا لا في الصفحة: CollapsingHeroScope يبني محتواه خارج Obx الصفحة، فكان العدد يبقى 0
+                    // حتى أول تمرير. وقبل وصوله (أو إن تعذّر) «—» بدل صفر غير صحيح.
+                    child: Obx(() {
+                      final total = controller.totalCourses.value;
+                      final unknown =
+                          total == 0 && (controller.isLoadingCourses.value || controller.coursesError.value != null);
+                      return _StatChip(label: 'stat_courses'.tr, value: unknown ? '—' : '$total');
+                    }),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
