@@ -36,7 +36,7 @@ void main() {
       for (final label in [level, university, specialization]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.textContaining('($optional)'), findsOneWidget, reason: 'only the interests label stays optional');
+      expect(find.textContaining('($optional)'), findsNothing, reason: 'no label says optional here');
       expect(find.textContaining('$level ($optional)'), findsNothing);
       expect(find.textContaining('$university ($optional)'), findsNothing);
       expect(find.textContaining('$specialization ($optional)'), findsNothing);

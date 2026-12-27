@@ -198,12 +198,14 @@ abstract final class JsonHelpers {
   ];
   static const _monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  /// أسماء الأشهر الاثني عشر بلغة الواجهة.
+  static List<String> get monthNames => isArabicLocale() ? _monthsAr : _monthsEn;
+
   /// «22 تشرين الأول» / «22 Oct» — اليوم واسم الشهر بلغة الواجهة (أسماء الأشهر الشامية بالعربية).
   static String? formatDayMonth(String? value) {
     final date = tryParseDateOnly(value);
     if (date == null) return null;
-    final months = isArabicLocale() ? _monthsAr : _monthsEn;
-    return '${date.day} ${months[date.month - 1]}';
+    return '${date.day} ${monthNames[date.month - 1]}';
   }
 
   /// [formatDayMonth] مع السنة إن لم تكن السنة الحالية: «17 نيسان 2027» (بدونها يبدو الموعد قد مضى).
@@ -228,8 +230,7 @@ abstract final class JsonHelpers {
   static String formatFullDate(String? value) {
     final date = tryParseDateOnly(value);
     if (date == null) return formatDisplayDate(value);
-    final months = isArabicLocale() ? _monthsAr : _monthsEn;
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
+    return '${date.day} ${monthNames[date.month - 1]} ${date.year}';
   }
 
   /// يحلّل تاريخاً من API (YYYY-MM-DD أو ISO-8601) للمقارنة اليومية.

@@ -38,7 +38,7 @@ class RootView extends GetView<RootController> {
             controller.changeTab(2);
           }
         },
-        // رؤوس بنفسجية تمتد تحت شريط الحالة: الدورات، المعاهد، دوراتي (للمسجّل) والملف الشخصي؛ الرئيسية فاتحة.
+        // رؤوس بنفسجية تمتد تحت شريط الحالة: الدورات، المعاهد، دوراتي والملف الشخصي؛ الرئيسية فاتحة.
         child: AppStatusBar(
           lightIcons: _hasPurpleHeader(controller.currentIndex.value),
           child: Scaffold(
@@ -103,10 +103,7 @@ class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin 
   Widget build(BuildContext context) => FadeTransition(opacity: _opacity, child: widget.child);
 }
 
-bool _hasPurpleHeader(int tab) {
-  if (tab == 3) return Get.find<TokenStorage>().isLoggedIn;
-  return tab != 2;
-}
+bool _hasPurpleHeader(int tab) => tab != 2;
 
 class _RootBottomNav extends StatelessWidget {
   const _RootBottomNav({required this.currentIndex, required this.onChanged});

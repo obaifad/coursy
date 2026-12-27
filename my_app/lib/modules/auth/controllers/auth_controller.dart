@@ -85,9 +85,6 @@ class AuthController extends GetxController {
   final registerStep1Validated = false.obs;
   final registerStep0Validated = false.obs;
 
-  /// نص مكتوب في حقل تاريخ الميلاد لا يُقرأ كتاريخ صحيح (الحقل يعيد null فلا يُعرف من [birthDate]).
-  bool birthDateInvalid = false;
-
   /// وصلت الجامعات والاختصاصات من الخادم (ولو فارغة) — لا فشل ولا تحميل جارٍ.
 
   int _citiesLoadId = 0;
@@ -383,7 +380,6 @@ class AuthController extends GetxController {
 
   void previousRegisterStep() {
     clearRegisterValidation();
-    birthDateInvalid = false;
     if (registerStep.value > 0) {
       registerStep.value--;
     } else {
@@ -494,7 +490,7 @@ class AuthController extends GetxController {
         }
         // الجنس وتاريخ الميلاد اختياريان؛ إن اختير التاريخ يجب أن يكون منطقياً.
         final birth = birthDate.value;
-        if (birthDateInvalid || (birth != null && !_isValidBirthDate(birth))) {
+        if (birth != null && !_isValidBirthDate(birth)) {
           errors['birthDate'] = 'pick_valid_birth_date'.tr;
         }
         break;
@@ -663,7 +659,6 @@ class AuthController extends GetxController {
     selectedCityId.value = null;
     selectedGender.value = null;
     birthDate.value = null;
-    birthDateInvalid = false;
     selectedEducationLevel.value = null;
     selectedUniversityId.value = null;
     selectedSpecializationId.value = null;

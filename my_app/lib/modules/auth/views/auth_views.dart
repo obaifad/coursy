@@ -11,6 +11,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_system_ui.dart';
 import '../../../widgets/design_system.dart';
 import '../controllers/auth_controller.dart';
+import '../widgets/auth_phone_page.dart';
 import '../widgets/auth_split_layout.dart';
 import '../widgets/login_hero_header.dart';
 import '../widgets/login_page_metrics.dart';
@@ -31,67 +32,54 @@ class LoginView extends GetView<AuthController> {
 
     return Obx(() {
       final _ = localeRebuildToken;
+      final metrics = LoginPageMetrics.of(context);
       return AppStatusBar(
+        lightIcons: !metrics.useSplitLayout,
         child: Theme(
           data: Theme.of(context).copyWith(textTheme: AppFonts.tajawalTextTheme(Theme.of(context).textTheme)),
           child: Scaffold(
             backgroundColor: const Color(0xFFF3F1FF),
             resizeToAvoidBottomInset: true,
-            body: Stack(
-              children: [
-                SafeArea(
-                  child: Builder(
-                    builder: (context) {
-                      final metrics = LoginPageMetrics.of(context);
-                      final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-                      final bottomPad = keyboardInset > 0 ? keyboardInset + 12 : 32.0;
-
-                      if (metrics.useSplitLayout) {
-                        return AuthSplitLayout(
-                          metrics: metrics,
-                          heroVariant: AuthSplitHeroVariant.login,
-                          bottomInset: keyboardInset,
-                          form: _LoginSplitFormBody(metrics: metrics),
-                        );
-                      }
-
-                      return LayoutBuilder(
-                        builder: (context, viewport) {
-                          return SingleChildScrollView(
-                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                            padding: EdgeInsets.only(bottom: bottomPad),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: viewport.maxHeight),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  LoginHeroHeader(metrics: metrics),
-                                  Center(
-                                    child: ConstrainedBox(
-                                      constraints: BoxConstraints(maxWidth: metrics.maxContentWidth),
-                                      // بلا خلفية خاصة: تدرّج بعرض النموذج فقط كان يظهر مستطيلاً باهتاً خلفه.
-                                      child: Padding(
-                                        padding: EdgeInsets.symmetric(vertical: metrics.formVerticalPadding),
-                                        child: _LoginFormBody(metrics: metrics),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
+            body: metrics.useSplitLayout
+                ? _LoginSplitPage(metrics: metrics)
+                : AuthPhonePage(
+                    metrics: metrics,
+                    header: LoginHeroHeader(
+                      metrics: metrics,
+                      title: 'login_welcome_back'.tr,
+                      subtitle: 'app_tagline'.tr,
+                      onBack: Navigator.canPop(context) ? Get.back : null,
+                    ),
+                    child: _LoginFormBody(metrics: metrics),
                   ),
-                ),
-                const _AuthBackButton(),
-              ],
-            ),
           ),
         ),
       );
     });
+  }
+}
+
+/// التابلت والوضع الأفقي: نموذج ولوحة ترحيب جنباً إلى جنب.
+class _LoginSplitPage extends StatelessWidget {
+  const _LoginSplitPage({required this.metrics});
+
+  final LoginPageMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        SafeArea(
+          child: AuthSplitLayout(
+            metrics: metrics,
+            heroVariant: AuthSplitHeroVariant.login,
+            bottomInset: MediaQuery.viewInsetsOf(context).bottom,
+            form: _LoginSplitFormBody(metrics: metrics),
+          ),
+        ),
+        const _AuthBackButton(),
+      ],
+    );
   }
 }
 
@@ -145,31 +133,29 @@ class _LoginFormBody extends GetView<AuthController> {
 
   @override
   Widget build(BuildContext context) {
-    final flatCard = metrics.useSplitLayout;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('login_title'.tr, style: RegisterDecor.heading(context)),
-        // شاشة قصيرة أو خط كبير: عنوان الحقل نفسه يقول «رقم الهاتف أو البريد»، والمساحة لزر الضيف.
-        if (!metrics.compactHeader || metrics.useSplitLayout) ...[
-          const SizedBox(height: 6),
-          Text('login_subtitle_email_phone'.tr, style: RegisterDecor.subheading(context)),
-        ],
-        if (ApiConfig.loginNeedsNativePlatform) ...[const SizedBox(height: 12), const _WebLoginHint()],
-        Obx(() {
-          final err = controller.errorMessage.value;
-          if (err == null || err.isEmpty) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: _LoginErrorBanner(message: err),
-          );
-        }),
-        SizedBox(height: metrics.sectionGap),
         RegisterFloatingCard(
-          elevated: !flatCard,
+          elevated: !metrics.useSplitLayout,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text('login_title'.tr, style: RegisterDecor.heading(context)),
+              if (metrics.useSplitLayout) ...[
+                const SizedBox(height: 6),
+                Text('login_subtitle_email_phone'.tr, style: RegisterDecor.subheading(context)),
+              ],
+              if (ApiConfig.loginNeedsNativePlatform) ...[const SizedBox(height: 12), const _WebLoginHint()],
+              Obx(() {
+                final err = controller.errorMessage.value;
+                if (err == null || err.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: _LoginErrorBanner(message: err),
+                );
+              }),
+              SizedBox(height: metrics.useSplitLayout ? metrics.sectionGap : 14),
               // نص ومثال قصيران: الأطول كان يُقصّ على هاتف 1080px.
               RegisterFloatingField(
                 controller: controller.loginIdController,
@@ -203,21 +189,36 @@ class _LoginFormBody extends GetView<AuthController> {
               ),
               const SizedBox(height: 8),
               const _LoginForgotPasswordLink(),
+              const SizedBox(height: 8),
+              Obx(
+                () => RegisterGradientButton(
+                  label: controller.isLoading.value ? 'logging_in'.tr : 'enter'.tr,
+                  loading: controller.isLoading.value,
+                  onPressed: controller.isLoading.value ? null : controller.login,
+                ),
+              ),
             ],
           ),
         ),
-        SizedBox(height: metrics.sectionGap),
-        Obx(
-          () => RegisterGradientButton(
-            label: controller.isLoading.value ? 'logging_in'.tr : 'enter'.tr,
-            loading: controller.isLoading.value,
-            onPressed: controller.isLoading.value ? null : controller.login,
+        const SizedBox(height: 16),
+        AuthButtonPair(
+          first: RegisterGhostButton(
+            label: 'guest_visit_short'.tr,
+            primaryText: true,
+            compact: true,
+            onPressed: AppNavigation.enterAsGuest,
+          ),
+          second: RegisterGhostButton(
+            label: 'register_short'.tr,
+            filled: true,
+            compact: true,
+            onPressed: () {
+              controller.registerStep.value = 0;
+              controller.clearRegisterValidation();
+              Get.toNamed(AppRoutes.register);
+            },
           ),
         ),
-        const SizedBox(height: 12),
-        RegisterGhostButton(label: 'continue_as_guest'.tr, primaryText: true, onPressed: AppNavigation.enterAsGuest),
-        SizedBox(height: metrics.sectionGap),
-        Center(child: _CreateAccountLink()),
       ],
     );
   }
@@ -239,29 +240,6 @@ class _LoginForgotPasswordLink extends StatelessWidget {
         child: Text(
           'forgot_password'.tr,
           style: AppFonts.tajawal(color: AppColors.primaryInk, fontWeight: FontWeight.w700, fontSize: AppTextSize.sm),
-        ),
-      ),
-    );
-  }
-}
-
-class _CreateAccountLink extends GetView<AuthController> {
-  @override
-  Widget build(BuildContext context) {
-    return TextButton(
-      onPressed: () {
-        controller.registerStep.value = 0;
-        controller.clearRegisterValidation();
-        Get.toNamed(AppRoutes.register);
-      },
-      child: Text(
-        'register'.tr,
-        style: AppFonts.tajawal(
-          color: AppColors.primaryInk,
-          fontWeight: FontWeight.w800,
-          fontSize: AppTextSize.lg,
-          decoration: TextDecoration.underline,
-          decorationColor: AppColors.primaryInk,
         ),
       ),
     );

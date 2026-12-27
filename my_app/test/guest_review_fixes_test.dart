@@ -114,7 +114,7 @@ void main() {
       await registerFakes(loggedIn: false, locale: 'ar');
       Get.put(AuthController());
       await show(tester, const LoginView(), phone, 'login');
-      final guest = find.widgetWithText(RegisterGhostButton, 'continue_as_guest'.tr);
+      final guest = find.widgetWithText(RegisterGhostButton, 'guest_visit_short'.tr);
       expect(tester.getRect(guest).bottom, lessThanOrEqualTo(phone.size.height - 48));
       expect(
         find.byWidgetPredicate(

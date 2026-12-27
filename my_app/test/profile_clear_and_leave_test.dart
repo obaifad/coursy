@@ -277,19 +277,17 @@ void main() {
       return c;
     }
 
-    testWidgets('after a save, a new edit re-enables the save button on screen', (tester) async {
+    testWidgets('after a save, a new edit brings the save button back on screen', (tester) async {
       final c = await pump(tester);
-      c.saveSucceeded.value = true; // الحالة بعد حفظ ناجح: علامة «تم» والزر معطّل
-      await tester.pump();
-      RegisterGradientButton button() => tester.widget<RegisterGradientButton>(find.byType(RegisterGradientButton));
-      expect(button().onPressed, isNull);
+      c.saveSucceeded.value = true; // الحالة بعد حفظ ناجح: لا شيء للحفظ فلا زر
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterGradientButton), findsNothing);
 
       c.firstNameController.text = 'تعديل جديد';
-      await tester.pump();
-      expect(find.text(pluralTr('unsaved_changes', 1)), findsOneWidget);
-      expect(button().success, isFalse);
-      expect(button().onPressed, isNotNull, reason: 'the user can save again without leaving the page');
       await tester.pumpAndSettle();
+      expect(find.text(pluralTr('unsaved_changes', 1)), findsOneWidget);
+      final button = tester.widget<RegisterGradientButton>(find.byType(RegisterGradientButton));
+      expect(button.onPressed, isNotNull, reason: 'the user can save again without leaving the page');
     });
 
     testWidgets('no changes: back leaves at once', (tester) async {

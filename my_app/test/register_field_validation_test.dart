@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:my_app/widgets/birth_date_field.dart';
+import 'package:my_app/widgets/gender_picker.dart';
 import 'package:my_app/widgets/clipped_text.dart';
 import 'package:my_app/core/data/repositories/auth_repository.dart';
 import 'package:my_app/core/data/repositories/reference_repository.dart';
@@ -12,7 +14,6 @@ import 'package:my_app/core/network/api_exception.dart';
 import 'package:my_app/core/storage/token_storage.dart';
 import 'package:my_app/modules/auth/controllers/auth_controller.dart';
 import 'package:my_app/modules/auth/views/register_view.dart';
-import 'package:my_app/modules/auth/widgets/register_form_widgets.dart';
 
 import 'layout/fakes.dart';
 
@@ -169,26 +170,25 @@ void main() {
     expect(errorOf(tester, confirm), isNull, reason: 'the mismatch may be fixed from either field');
   });
 
-  testWidgets('step 2: gender and birth date say optional; a wrong typed date is not dropped silently', (tester) async {
+  testWidgets('step 2: gender and birth date are optional; a chosen date is kept', (tester) async {
     final c = await open(tester);
     await toStepTwo(tester, c);
-    expect(find.text('الجنس (اختياري)'), findsOneWidget);
-    final date = find.byType(TypedDateField);
-    expect(labelled('تاريخ الميلاد (اختياري)'), findsOneWidget);
+    for (final field in [find.byType(GenderPicker), find.byType(BirthDateField)]) {
+      expect(find.descendant(of: field, matching: find.textContaining('اختياري', findRichText: true)), findsOneWidget);
+    }
     c.registerPasswordController.text = 'abcdef';
     c.confirmPasswordController.text = 'abcdef';
 
-    await tester.enterText(find.descendant(of: date, matching: find.byType(TextField)), '99/99/2000');
-    await tester.pump();
+    // تاريخ أصغر من 10 سنوات (من خارج الحقل) يوقف الخطوة والخطأ تحت الحقل، ويختفي بعد تصحيحه.
+    c.setBirthDate(DateTime.now());
     await tapText(tester, 'next');
     expect(c.registerStep.value, 1);
-    expect(errorOf(tester, date), isNotNull);
-
-    await tester.enterText(find.descendant(of: date, matching: find.byType(TextField)), '01/09/200');
+    final dateError = find.descendant(of: find.byType(BirthDateField), matching: find.text('pick_valid_birth_date'.tr));
+    expect(dateError, findsOneWidget);
+    c.setBirthDate(DateTime(2000, 9));
     await tester.pump();
-    expect(errorOf(tester, date), isNull);
-    await tester.enterText(find.descendant(of: date, matching: find.byType(TextField)), '01/09/2000');
-    await tester.pump();
+    expect(dateError, findsNothing);
+    expect(find.text('1 أيلول 2000'), findsOneWidget);
     await tapText(tester, 'next');
     expect(c.registerStep.value, 2);
     expect(c.birthDate.value, DateTime(2000, 9));
