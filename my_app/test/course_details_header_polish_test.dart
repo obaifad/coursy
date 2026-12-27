@@ -42,7 +42,12 @@ void main() {
     final controller = Get.put(CourseDetailsController(), tag: 'polish');
     controller.course.value = c;
     await tester.pumpWidget(
-      auditApp(child: const CourseDetailsView(controllerTag: 'polish'), locale: locale, scale: 1, boundaryKey: GlobalKey()),
+      auditApp(
+        child: const CourseDetailsView(controllerTag: 'polish'),
+        locale: locale,
+        scale: 1,
+        boundaryKey: GlobalKey(),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
@@ -68,7 +73,7 @@ void main() {
   testWidgets('single-day session: header shows the day once', (tester) async {
     final c = course();
     await open(tester, c);
-    final day = c.startDayMonth!;
+    final day = c.startShortDate!;
     expect(find.text(day), findsOneWidget);
     expect(find.text('$day – $day'), findsNothing);
   });
@@ -76,7 +81,7 @@ void main() {
   testWidgets('multi-day course keeps the range', (tester) async {
     final c = course(end: '2026-12-30');
     await open(tester, c);
-    expect(find.text('${c.startDayMonth} – ${JsonHelpers.formatDayMonth(c.endDate)}'), findsOneWidget);
+    expect(find.text('${JsonHelpers.formatShortDateRange(c.startDate, c.endDate)}'), findsOneWidget);
   });
 
   testWidgets('single-day timeline: one «session date» row, no start/end', (tester) async {

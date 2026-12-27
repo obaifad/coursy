@@ -1,104 +1,68 @@
-import '../../../theme/app_fonts.dart';
-import 'dart:math' as math;
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
+import '../../../core/assets/app_assets.dart';
 import '../../../theme/app_colors.dart';
-import '../../../widgets/design_system.dart';
+import '../../../theme/app_fonts.dart';
 import 'login_page_metrics.dart';
+import 'study_book_illustration.dart';
 
-/// رأس شاشة الدخول — خلفية متدرجة موحّدة + شعار + ترحيب.
+/// رأس شاشتي الدخول والتسجيل على الهاتف — شعار وعنوان وكتاب مفتوح فوق خلفية بنفسجية بعرض الشاشة.
+///
+/// الخلفية تنزل [cardOverlap] تحت حدّ الرأس، فتظهر بطاقة الدخول طافية فوق حافتها.
 class LoginHeroHeader extends StatelessWidget {
-  const LoginHeroHeader({super.key, required this.metrics});
+  const LoginHeroHeader({
+    super.key,
+    required this.metrics,
+    required this.title,
+    required this.subtitle,
+    this.onBack,
+    this.short = false,
+  });
 
   final LoginPageMetrics metrics;
+  final String title;
+  final String subtitle;
 
-  static const _headerGradient = LinearGradient(
-    colors: [AppColors.surfaceSoft, Color(0xFFEFEAFF), Color(0xFFE4DCFF)],
+  /// رأس أقصر لشاشة حقولها كثيرة (التسجيل).
+  final bool short;
+
+  /// زر رجوع بجانب الشعار؛ null يخفيه (الشاشة أول شاشة في التطبيق).
+  final VoidCallback? onBack;
+
+  static const double cardOverlap = 36;
+
+  /// لون أعلى الخلفية، ويستمر خلف شريط الحالة.
+  static const Color topColor = Color(0xFF352C9E);
+
+  static const LinearGradient gradient = LinearGradient(
+    colors: [topColor, AppColors.primaryStrong, Color(0xFF766CF8)],
+    stops: [0, 0.7, 1],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
 
   @override
   Widget build(BuildContext context) {
-    if (metrics.compactHeader) {
-      return Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          metrics.horizontalPadding,
-          metrics.headerTopPadding,
-          metrics.horizontalPadding,
-          metrics.headerBottomPadding,
-        ),
+    final illustration = short ? metrics.shortIllustrationSize : metrics.illustrationSize;
+    return CustomPaint(
+      painter: _LoginHeaderPainter(mirrored: Directionality.of(context) == TextDirection.ltr),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: short ? metrics.shortHeaderHeight : metrics.headerHeight),
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: metrics.maxContentWidth),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppLogo(height: metrics.logoHeight, alignment: Alignment.center),
-                SizedBox(height: metrics.sectionGap * 0.75),
-                Text(
-                  'login_welcome_back'.tr,
-                  textAlign: TextAlign.center,
-                  style: AppFonts.tajawal(
-                    fontSize: metrics.welcomeTitleSize,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.authHeroTitle,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'app_tagline'.tr,
-                  textAlign: TextAlign.center,
-                  style: AppFonts.tajawal(
-                    fontSize: metrics.welcomeSubtitleSize,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return ClipPath(
-      clipper: const _LoginHeaderCurveClipper(),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: _headerGradient),
-        child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            metrics.horizontalPadding,
-            metrics.headerTopPadding,
-            metrics.horizontalPadding,
-            metrics.headerBottomPadding,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: AppLogo(height: metrics.logoHeight, alignment: Alignment.center),
-              ),
-              SizedBox(height: metrics.sectionGap * 0.9),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
                 children: [
-                  _LoginSecurityIllustration(size: metrics.illustrationSize),
-                  SizedBox(width: metrics.sectionGap * 0.75),
                   Expanded(
-                    child: Directionality(
-                      textDirection: Directionality.of(context),
-                      child: _LoginWelcomeCopy(metrics: metrics),
-                    ),
+                    child: _LoginWelcomeCopy(metrics: metrics, title: title, subtitle: subtitle, onBack: onBack),
                   ),
+                  if (illustration > 0) ...[const SizedBox(width: 8), StudyBookIllustration(height: illustration)],
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -106,26 +70,64 @@ class LoginHeroHeader extends StatelessWidget {
   }
 }
 
-class _LoginHeaderCurveClipper extends CustomClipper<Path> {
-  const _LoginHeaderCurveClipper();
+/// خلفية الرأس مع رموز رياضيات باهتة.
+class _LoginHeaderPainter extends CustomPainter {
+  const _LoginHeaderPainter({required this.mirrored});
+
+  final bool mirrored;
+
+  static const _symbols = [
+    ('Σ', 0.07, 0.10, 18.0, -0.2),
+    ('√x', 0.52, 0.08, 19.0, -0.17),
+    ('a²+b²', 0.56, 0.85, 17.0, 0.14),
+    ('∫', 0.88, 0.84, 26.0, 0.2),
+  ];
 
   @override
-  Path getClip(Size size) {
-    final path = Path()..lineTo(0, size.height - 28);
-    path.quadraticBezierTo(size.width * 0.5, size.height + 18, size.width, size.height - 28);
-    path.lineTo(size.width, 0);
-    path.close();
-    return path;
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & Size(size.width, size.height + LoginHeroHeader.cardOverlap);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(
+        rect,
+        bottomLeft: const Radius.circular(AppRadius.lg),
+        bottomRight: const Radius.circular(AppRadius.lg),
+      ),
+      Paint()..shader = LoginHeroHeader.gradient.createShader(rect),
+    );
+    for (final (text, x, y, fontSize, angle) in _symbols) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: 'serif',
+            fontStyle: FontStyle.italic,
+            fontWeight: FontWeight.w700,
+            fontSize: fontSize,
+            color: const Color(0x24FFFFFF),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.save();
+      canvas.translate(size.width * (mirrored ? 1 - x : x), size.height * y);
+      canvas.rotate(angle);
+      painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+      canvas.restore();
+      painter.dispose();
+    }
   }
 
   @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+  bool shouldRepaint(covariant _LoginHeaderPainter oldDelegate) => oldDelegate.mirrored != mirrored;
 }
 
 class _LoginWelcomeCopy extends StatelessWidget {
-  const _LoginWelcomeCopy({required this.metrics});
+  const _LoginWelcomeCopy({required this.metrics, required this.title, required this.subtitle, required this.onBack});
 
   final LoginPageMetrics metrics;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -133,23 +135,42 @@ class _LoginWelcomeCopy extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        Row(
+          children: [
+            if (onBack != null) ...[
+              IconButton(
+                onPressed: onBack,
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.textPrimary,
+                  minimumSize: const Size(44, 44),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            const Flexible(child: _WhiteLogo(height: 28)),
+          ],
+        ),
+        SizedBox(height: onBack == null ? 10 : 4),
         Text(
-          'login_welcome_back'.tr,
+          title,
           style: AppFonts.tajawal(
             fontSize: metrics.welcomeTitleSize,
             fontWeight: FontWeight.w800,
-            color: AppColors.authHeroTitle,
-            height: 1.2,
+            color: Colors.white,
+            height: 1.25,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 2),
         Text(
-          'app_tagline'.tr,
+          subtitle,
           style: AppFonts.tajawal(
             fontSize: metrics.welcomeSubtitleSize,
             fontWeight: FontWeight.w500,
-            color: AppColors.textSecondary,
-            height: 1.45,
+            color: AppColors.surfaceVariant,
+            height: 1.4,
           ),
         ),
       ],
@@ -157,217 +178,33 @@ class _LoginWelcomeCopy extends StatelessWidget {
   }
 }
 
-/// رسمة القفل/الدرع لشاشات الدخول والتسجيل.
-class AuthSecurityIllustration extends StatelessWidget {
-  const AuthSecurityIllustration({super.key, required this.size});
+/// الشعار أبيض وبلا الهامش الشفاف الواسع الذي في الصورة، ليصطفّ مع النص تحته.
+class _WhiteLogo extends StatelessWidget {
+  const _WhiteLogo({required this.height});
 
-  final double size;
+  final double height;
 
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(painter: _SecurityIllustrationPainter()),
-    );
-  }
-}
-
-class _LoginSecurityIllustration extends StatelessWidget {
-  const _LoginSecurityIllustration({required this.size});
-
-  final double size;
+  /// نسبة ارتفاع الشعار الظاهر وعرضه من الصورة كاملة.
+  static const double _visibleHeight = 0.40;
+  static const double _visibleWidth = 0.68;
 
   @override
   Widget build(BuildContext context) {
-    return AuthSecurityIllustration(size: size);
-  }
-}
-
-class _SecurityIllustrationPainter extends CustomPainter {
-  static ui.Gradient _linear3(Offset start, Offset end, List<Color> colors) {
-    return ui.Gradient.linear(start, end, colors, const [0.0, 0.5, 1.0]);
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.52, size.height * 0.56);
-    final scale = size.width / 132;
-
-    _drawOrbitArc(canvas, center, 58 * scale, -2.4, -0.6);
-    _drawOrbitArc(canvas, center, 46 * scale, 2.5, 3.2);
-    _drawSoftGlow(canvas, center, 50 * scale);
-
-    canvas.drawOval(
-      Rect.fromCenter(center: center.translate(0, 38 * scale), width: 72 * scale, height: 16 * scale),
-      Paint()
-        ..shader = ui.Gradient.radial(center.translate(0, 38 * scale), 36 * scale, [
-          AppColors.primary.withValues(alpha: 0.22),
-          AppColors.primary.withValues(alpha: 0.0),
-        ]),
-    );
-
-    final lockRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center.translate(0, 6 * scale), width: 60 * scale, height: 68 * scale),
-      Radius.circular(20 * scale),
-    );
-    _drawLockBody(canvas, lockRect, scale);
-    _drawShield(canvas, Offset(lockRect.left + 2 * scale, lockRect.bottom - 30 * scale), scale);
-  }
-
-  void _drawOrbitArc(Canvas canvas, Offset center, double radius, double start, double end) {
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      start,
-      end - start,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..strokeCap = StrokeCap.round
-        ..color = AppColors.primary.withValues(alpha: 0.18),
-    );
-  }
-
-  void _drawSoftGlow(Canvas canvas, Offset center, double radius) {
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          center,
-          radius,
-          [
-            const Color(0xFFB8AEFF).withValues(alpha: 0.45),
-            AppColors.primary.withValues(alpha: 0.12),
-            AppColors.primary.withValues(alpha: 0.0),
-          ],
-          const [0.0, 0.55, 1.0],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ClipRect(
+        child: Align(
+          widthFactor: _visibleWidth,
+          heightFactor: _visibleHeight,
+          child: Image.asset(
+            AppAssets.logo,
+            height: height / _visibleHeight,
+            color: Colors.white,
+            filterQuality: FilterQuality.high,
+            semanticLabel: 'Coursy',
+          ),
         ),
-    );
-  }
-
-  void _drawLockBody(Canvas canvas, RRect body, double scale) {
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(body.outerRect.shift(Offset(0, 14 * scale)), body.tlRadius),
-      Paint()
-        ..color = const Color(0xFF4A3FD9).withValues(alpha: 0.35)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 18 * scale),
-    );
-
-    canvas.drawRRect(
-      body,
-      Paint()
-        ..shader = _linear3(body.outerRect.topLeft, body.outerRect.bottomRight, const [
-          Color(0xFFB8AEFF),
-          Color(0xFF7B72FF),
-          AppColors.primaryDark,
-        ]),
-    );
-
-    canvas.drawRRect(
-      body,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = Colors.white.withValues(alpha: 0.28),
-    );
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(body.left + 6 * scale, body.top + 6 * scale, body.width - 12 * scale, body.height * 0.38),
-        Radius.circular(14 * scale),
       ),
-      Paint()
-        ..shader = ui.Gradient.linear(body.outerRect.topLeft, Offset(body.right, body.top + 20 * scale), [
-          Colors.white.withValues(alpha: 0.50),
-          Colors.white.withValues(alpha: 0.0),
-        ]),
-    );
-
-    final shackleCenter = Offset(body.center.dx, body.top - 6 * scale);
-    final shackleRect = Rect.fromCenter(center: shackleCenter, width: 36 * scale, height: 36 * scale);
-    canvas.drawArc(
-      shackleRect,
-      math.pi,
-      math.pi,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 9 * scale
-        ..strokeCap = StrokeCap.round
-        ..shader = ui.Gradient.linear(shackleRect.topLeft, shackleRect.bottomRight, const [
-          Color(0xFFD4CCFF),
-          Color(0xFF7B72FF),
-        ]),
-    );
-
-    final keyholePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.96)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(body.center.translate(0, 2 * scale), 6.5 * scale, keyholePaint);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: body.center.translate(0, 15 * scale), width: 8 * scale, height: 13 * scale),
-        Radius.circular(4 * scale),
-      ),
-      keyholePaint,
     );
   }
-
-  void _drawShield(Canvas canvas, Offset topLeft, double scale) {
-    final cx = topLeft.dx + 24 * scale;
-    final cy = topLeft.dy + 18 * scale;
-    final path = Path()
-      ..moveTo(cx, cy - 26 * scale)
-      ..quadraticBezierTo(cx + 30 * scale, cy - 22 * scale, cx + 28 * scale, cy + 2 * scale)
-      ..quadraticBezierTo(cx + 26 * scale, cy + 30 * scale, cx, cy + 36 * scale)
-      ..quadraticBezierTo(cx - 26 * scale, cy + 30 * scale, cx - 28 * scale, cy + 2 * scale)
-      ..quadraticBezierTo(cx - 30 * scale, cy - 22 * scale, cx, cy - 26 * scale)
-      ..close();
-
-    canvas.save();
-    canvas.translate(3 * scale, 6 * scale);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF4A3FD9).withValues(alpha: 0.18)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 * scale),
-    );
-    canvas.restore();
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = ui.Gradient.linear(Offset(cx, cy - 26 * scale), Offset(cx, cy + 36 * scale), [
-          const Color(0xFFFFFFFF),
-          const Color(0xFFE8E2FF),
-        ]),
-    );
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..color = AppColors.primary.withValues(alpha: 0.25),
-    );
-
-    final check = Path()
-      ..moveTo(cx - 9 * scale, cy + 2 * scale)
-      ..lineTo(cx - 2 * scale, cy + 12 * scale)
-      ..lineTo(cx + 12 * scale, cy - 6 * scale);
-    canvas.drawPath(
-      check,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.4
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = AppColors.success,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

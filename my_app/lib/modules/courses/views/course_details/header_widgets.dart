@@ -524,15 +524,8 @@ class _CourseHeaderSheet extends StatelessWidget {
   }
 
   static List<(IconData, String)> _metaItems(CourseModel item) {
-    final start = item.startDayMonth;
     // جلسة يوم واحد: «24 كانون الأول» لا «24 كانون الأول – 24 كانون الأول».
-    final end = item.isSingleDay ? null : JsonHelpers.formatDayMonth(item.endDate);
-    final date = switch ((start, end)) {
-      (final String s, final String e) => '$s – $e',
-      (final String s, null) => s,
-      (null, final String e) => e,
-      _ => null,
-    };
+    final date = JsonHelpers.formatShortDateRange(item.startDate, item.isSingleDay ? null : item.endDate);
     final time = _sharedTimeRange(item.schedules);
     final mode = item.studyType;
     return [

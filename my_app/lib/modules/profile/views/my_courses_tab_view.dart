@@ -19,6 +19,7 @@ import '../../../widgets/app_widgets.dart';
 import '../../../widgets/design_system.dart';
 import '../../../core/bindings/root_binding.dart';
 import '../controllers/my_courses_controller.dart';
+import 'my_courses_guest_view.dart';
 
 class MyCoursesTabView extends GetView<MyCoursesController> {
   const MyCoursesTabView({super.key});
@@ -31,7 +32,7 @@ class MyCoursesTabView extends GetView<MyCoursesController> {
     return Obx(() {
       final _ = localeRebuildToken;
       if (!Get.find<TokenStorage>().isLoggedIn) {
-        return const _MyCoursesLoginPrompt();
+        return const MyCoursesGuestView();
       }
       return _MyCoursesShell(controller: controller);
     });
@@ -579,45 +580,6 @@ class _MyCoursesEmptyState extends StatelessWidget {
       action: SizedBox(
         width: 220,
         child: RegisterGradientButton(label: 'browse_courses'.tr, onPressed: () => AppNavigation.switchToTab(0)),
-      ),
-    );
-  }
-}
-
-class _MyCoursesLoginPrompt extends StatelessWidget {
-  const _MyCoursesLoginPrompt();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.surface,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  boxShadow: RegisterDecor.cardShadow,
-                ),
-                child: Column(
-                  children: [
-                    const AppLogo(height: 44),
-                    const SizedBox(height: 20),
-                    Text('login_to_see_courses'.tr, textAlign: TextAlign.center, style: AppTypography.sectionTitle()),
-                    const SizedBox(height: 20),
-                    RegisterGradientButton(label: 'login'.tr, onPressed: () => Get.toNamed(AppRoutes.login)),
-                  ],
-                ),
-              ),
-              const Spacer(flex: 2),
-            ],
-          ),
-        ),
       ),
     );
   }

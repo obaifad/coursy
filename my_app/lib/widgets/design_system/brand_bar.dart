@@ -212,14 +212,19 @@ class _BrandBarExpandedArea extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                            child: ClippedText(
-                              title,
-                              maxLines: 1,
-                              style: AppFonts.tajawal(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: AppTextSize.display,
-                                height: 1.2,
+                            // خط الجهاز الكبير على شاشة ضيقة: يصغر العنوان بدل «المعاهد والـ…».
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                style: AppFonts.tajawal(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: AppTextSize.display,
+                                  height: 1.2,
+                                ),
                               ),
                             ),
                           ),

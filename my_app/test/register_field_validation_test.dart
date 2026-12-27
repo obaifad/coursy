@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:my_app/widgets/birth_date_field.dart';
+import 'package:my_app/widgets/gender_picker.dart';
 import 'package:my_app/widgets/clipped_text.dart';
 import 'package:my_app/core/data/repositories/auth_repository.dart';
 import 'package:my_app/core/data/repositories/reference_repository.dart';
@@ -12,7 +14,6 @@ import 'package:my_app/core/network/api_exception.dart';
 import 'package:my_app/core/storage/token_storage.dart';
 import 'package:my_app/modules/auth/controllers/auth_controller.dart';
 import 'package:my_app/modules/auth/views/register_view.dart';
-import 'package:my_app/modules/auth/widgets/register_form_widgets.dart';
 
 import 'layout/fakes.dart';
 
@@ -169,52 +170,47 @@ void main() {
     expect(errorOf(tester, confirm), isNull, reason: 'the mismatch may be fixed from either field');
   });
 
-  testWidgets('step 2: gender and birth date say optional; a wrong typed date is not dropped silently', (tester) async {
+  testWidgets('step 2: gender and birth date are optional; a chosen date is kept', (tester) async {
     final c = await open(tester);
     await toStepTwo(tester, c);
-    expect(find.text('الجنس (اختياري)'), findsOneWidget);
-    final date = find.byType(TypedDateField);
-    expect(labelled('تاريخ الميلاد (اختياري)'), findsOneWidget);
+    for (final field in [find.byType(GenderPicker), find.byType(BirthDateField)]) {
+      expect(find.descendant(of: field, matching: find.textContaining('اختياري', findRichText: true)), findsOneWidget);
+    }
     c.registerPasswordController.text = 'abcdef';
     c.confirmPasswordController.text = 'abcdef';
 
-    await tester.enterText(find.descendant(of: date, matching: find.byType(TextField)), '99/99/2000');
-    await tester.pump();
+    // تاريخ أصغر من 10 سنوات (من خارج الحقل) يوقف الخطوة والخطأ تحت الحقل، ويختفي بعد تصحيحه.
+    c.setBirthDate(DateTime.now());
     await tapText(tester, 'next');
     expect(c.registerStep.value, 1);
-    expect(errorOf(tester, date), isNotNull);
-
-    await tester.enterText(find.descendant(of: date, matching: find.byType(TextField)), '01/09/200');
+    final dateError = find.descendant(of: find.byType(BirthDateField), matching: find.text('pick_valid_birth_date'.tr));
+    expect(dateError, findsOneWidget);
+    c.setBirthDate(DateTime(2000, 9));
     await tester.pump();
-    expect(errorOf(tester, date), isNull);
-    await tester.enterText(find.descendant(of: date, matching: find.byType(TextField)), '01/09/2000');
-    await tester.pump();
+    expect(dateError, findsNothing);
+    expect(find.text('1 أيلول 2000'), findsOneWidget);
     await tapText(tester, 'next');
     expect(c.registerStep.value, 2);
     expect(c.birthDate.value, DateTime(2000, 9));
   });
 
-  testWidgets('step 3: university and specialization are required, not optional; errors clear on choosing', (
-    tester,
-  ) async {
+  testWidgets('step 3: university and specialization are offered but optional', (tester) async {
     final c = await open(tester);
     await toStepThree(tester, c);
-    c.setEducationLevel('Bachelor');
+    c.setEducationLevel('university');
     await tester.pump();
     final city = labelled('المدينة *');
-    final university = labelled('الجامعة *');
-    final specialization = labelled('الاختصاص *');
+    final university = labelled('الجامعة (اختياري)');
+    final specialization = labelled('الاختصاص (اختياري)');
     expect(university, findsOneWidget);
     expect(specialization, findsOneWidget);
-    expect(find.textContaining('الجامعة (اختياري)'), findsNothing);
-    expect(find.textContaining('الاختصاص (اختياري)'), findsNothing);
     expect(labelled('المستوى التعليمي (اختياري)'), findsOneWidget);
     expect(labelled('اهتماماتك (اختياري)'), findsOneWidget);
 
     await tapText(tester, 'create_account');
     expect(errorOf(tester, city), 'اختر المدينة');
-    expect(errorOf(tester, university), 'اختر الجامعة');
-    expect(errorOf(tester, specialization), 'اختر الاختصاص');
+    expect(errorOf(tester, university), isNull);
+    expect(errorOf(tester, specialization), isNull);
     expect(find.text('terms_required'.tr), findsOneWidget, reason: 'under the checkbox');
 
     // الاختيار من الورقة نفسها كما يفعل المستخدم.
@@ -225,13 +221,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(c.selectedUniversityId.value, 1);
-    expect(errorOf(tester, university), isNull);
-    expect(errorOf(tester, specialization), isNotNull);
 
-    c.setSpecialization(1);
     c.setCity(1);
     await tester.pump();
-    expect(errorOf(tester, specialization), isNull);
     expect(errorOf(tester, city), isNull);
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
@@ -239,19 +231,25 @@ void main() {
     expect(c.registerFieldErrors, isEmpty);
   });
 
-  testWidgets('step 3: high school or diploma asks for neither, and drops their errors', (tester) async {
+  testWidgets('step 3: school stages have no university fields and drop what was picked', (tester) async {
     final c = await open(tester);
     await toStepThree(tester, c);
-    c.setEducationLevel('Master');
-    await tapText(tester, 'create_account');
-    expect(c.registerFieldErrors.keys, containsAll(['university', 'specialization']));
-    c.setEducationLevel('Diploma');
+    c
+      ..setEducationLevel('graduate')
+      ..setUniversity(1)
+      ..setSpecialization(1);
     await tester.pump();
-    expect(c.registerFieldErrors.keys, isNot(anyOf(contains('university'), contains('specialization'))));
-    expect(labelled('الجامعة *'), findsNothing);
+    expect(labelled('الجامعة (اختياري)'), findsOneWidget);
+    for (final level in ['primary', 'preparatory', 'secondary']) {
+      c.setEducationLevel(level);
+      await tester.pump();
+      expect(labelled('الجامعة (اختياري)'), findsNothing, reason: level);
+      expect(c.selectedUniversityId.value, isNull);
+      expect(c.selectedSpecializationId.value, isNull);
+    }
   });
 
-  testWidgets('universities that failed to load stay required and offer a retry', (tester) async {
+  testWidgets('universities that failed to load offer a retry and do not block sign-up', (tester) async {
     await open(tester);
     Get.delete<AuthController>(force: true);
     final references =
@@ -263,12 +261,12 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
     await toStepThree(tester, c);
-    c.setEducationLevel('Bachelor');
+    c.setEducationLevel('university');
     await tapText(tester, 'create_account');
-    expect(c.registerFieldErrors.keys, containsAll(['university', 'specialization']));
+    expect(c.registerFieldErrors.keys, isNot(anyOf(contains('university'), contains('specialization'))));
     references.failing = false;
     await tapText(tester, 'retry');
-    expect(labelled('الجامعة *'), findsOneWidget);
+    expect(labelled('الجامعة (اختياري)'), findsOneWidget);
   });
 
   testWidgets('a server error goes back to the step of its field and clears on typing', (tester) async {
@@ -291,7 +289,7 @@ void main() {
       ..setCity(1)
       ..setGender('male')
       ..setBirthDate(DateTime(2000))
-      ..setEducationLevel('Bachelor')
+      ..setEducationLevel('university')
       ..setUniversity(1)
       ..setSpecialization(1)
       ..setCategoryIds([1])

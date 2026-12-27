@@ -19,6 +19,7 @@ class ProfileAvatar extends StatelessWidget {
     this.onTap,
     this.showCameraBadge = false,
     this.badgeSize = 18,
+    this.badgeColor = AppColors.primary,
   });
 
   final double size;
@@ -27,6 +28,7 @@ class ProfileAvatar extends StatelessWidget {
   final VoidCallback? onTap;
   final bool showCameraBadge;
   final double badgeSize;
+  final Color badgeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +68,7 @@ class ProfileAvatar extends StatelessWidget {
               excludeSemantics: true,
               child: Material(
                 elevation: 4,
-                color: AppColors.primary,
+                color: badgeColor,
                 shape: const CircleBorder(),
                 child: InkWell(
                   onTap: onTap,

@@ -231,10 +231,13 @@ class _ListFooter extends StatelessWidget {
   static const Color _freeInk = Color(0xFF12804A);
 
   String? get _date {
-    final day = course.startDayMonth;
-    if (day == null) return null;
-    final start = JsonHelpers.tryParseDateOnly(course.startDate)!;
+    final start = JsonHelpers.tryParseDateOnly(course.startDate);
+    if (start == null) return null;
     final now = DateTime.now();
+    // سنة أخرى بالأرقام («17/4/2027»): اسم الشهر مع السنة كان يدفع المدة إلى سطر ثانٍ فتكبر البطاقة.
+    final day = start.year == now.year
+        ? JsonHelpers.formatDayMonth(course.startDate)!
+        : '${start.day}/${start.month}/${start.year}';
     return start.isBefore(DateTime(now.year, now.month, now.day)) ? 'card_started'.trParams({'date': day}) : day;
   }
 

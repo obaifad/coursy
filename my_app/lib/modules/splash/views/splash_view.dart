@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../core/config/app_flags.dart';
 import '../../../core/data/repositories/home_repository.dart';
 import '../../../core/locale/locale_rebuild.dart';
 import '../../../core/navigation/app_navigation.dart';
@@ -68,8 +67,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
 
   /// الرئيسية تُجلب أثناء أنيميشن الشعار (≈2 ث) فتفتح محمّلة — فقط حين ستكون الوجهة التالية.
   void _prefetchHome() {
-    final goesHome = !AppFlags.requireLogin || Get.find<TokenStorage>().isLoggedIn;
-    if (goesHome && !AppNavigation.verificationPending && Get.isRegistered<HomeRepository>()) {
+    if (AppNavigation.opensHomeAtLaunch && !AppNavigation.verificationPending && Get.isRegistered<HomeRepository>()) {
       Get.find<HomeRepository>().prefetchHomepage();
     }
   }
@@ -77,7 +75,7 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
   void _navigateAway() {
     if (!mounted) return;
     final loggedIn = Get.find<TokenStorage>().isLoggedIn;
-    if (!AppFlags.requireLogin || loggedIn) {
+    if (AppNavigation.opensHomeAtLaunch) {
       AppNavigation.goToRoot();
     } else {
       Get.offAllNamed(AppRoutes.login);

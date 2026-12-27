@@ -36,7 +36,7 @@ class AuthController extends GetxController {
   final InterestRepository _interestRepository = Get.find();
   final ReferenceRepository _referenceRepository = Get.find();
 
-  static const educationLevels = ['High School', 'Diploma', 'Bachelor', 'Master', 'PhD'];
+  static const educationLevels = EducationLevelUtils.levels;
 
   /// حقل دخول واحد: بريد إلكتروني أو رقم هاتف.
   final loginIdController = TextEditingController();
@@ -85,11 +85,7 @@ class AuthController extends GetxController {
   final registerStep1Validated = false.obs;
   final registerStep0Validated = false.obs;
 
-  /// نص مكتوب في حقل تاريخ الميلاد لا يُقرأ كتاريخ صحيح (الحقل يعيد null فلا يُعرف من [birthDate]).
-  bool birthDateInvalid = false;
-
   /// وصلت الجامعات والاختصاصات من الخادم (ولو فارغة) — لا فشل ولا تحميل جارٍ.
-  bool _referencesLoaded = false;
 
   int _citiesLoadId = 0;
   int _referencesLoadId = 0;
@@ -170,7 +166,6 @@ class AuthController extends GetxController {
     final localeGen = _localeGuard.capture();
     referencesLoading.value = true;
     referencesError.value = null;
-    _referencesLoaded = false;
     try {
       final results = await Future.wait([
         _referenceRepository.fetchUniversities(),
@@ -179,7 +174,6 @@ class AuthController extends GetxController {
       if (_loadStillCurrent(loadId, _referencesLoadId, localeGen)) {
         universities.assignAll(results[0]);
         specializations.assignAll(results[1]);
-        _referencesLoaded = true;
       }
     } on ApiCancelledException {
       return;
@@ -264,13 +258,13 @@ class AuthController extends GetxController {
   void setEducationLevel(String? level) {
     selectedEducationLevel.value = EducationLevelUtils.normalize(level);
     clearRegisterFieldError('educationLevel');
-    if (!EducationLevelUtils.requiresUniversityFields(selectedEducationLevel.value)) {
+    if (!EducationLevelUtils.showsUniversityFields(selectedEducationLevel.value)) {
       setUniversity(null);
       setSpecialization(null);
     }
   }
 
-  bool get requiresUniversityFields => EducationLevelUtils.requiresUniversityFields(selectedEducationLevel.value);
+  bool get showsUniversityFields => EducationLevelUtils.showsUniversityFields(selectedEducationLevel.value);
 
   void setCategoryIds(List<int> ids) {
     selectedCategoryIds.assignAll(ids.where((id) => id > 0).toSet().toList());
@@ -386,7 +380,6 @@ class AuthController extends GetxController {
 
   void previousRegisterStep() {
     clearRegisterValidation();
-    birthDateInvalid = false;
     if (registerStep.value > 0) {
       registerStep.value--;
     } else {
@@ -415,8 +408,8 @@ class AuthController extends GetxController {
         gender: selectedGender.value,
         birthDate: birthDate.value != null ? formatBirthDate(birthDate.value!) : null,
         educationLevel: selectedEducationLevel.value,
-        universityId: requiresUniversityFields ? selectedUniversityId.value : null,
-        specializationId: requiresUniversityFields ? selectedSpecializationId.value : null,
+        universityId: showsUniversityFields ? selectedUniversityId.value : null,
+        specializationId: showsUniversityFields ? selectedSpecializationId.value : null,
         preferredCategories: selectedCategoryIds.isEmpty ? null : selectedCategoryIds.toList(),
         deviceName: GetPlatform.isAndroid
             ? 'android'
@@ -497,7 +490,7 @@ class AuthController extends GetxController {
         }
         // الجنس وتاريخ الميلاد اختياريان؛ إن اختير التاريخ يجب أن يكون منطقياً.
         final birth = birthDate.value;
-        if (birthDateInvalid || (birth != null && !_isValidBirthDate(birth))) {
+        if (birth != null && !_isValidBirthDate(birth)) {
           errors['birthDate'] = 'pick_valid_birth_date'.tr;
         }
         break;
@@ -506,16 +499,6 @@ class AuthController extends GetxController {
         // الحقل إجباري فقط حين توجد خيارات يمكن اختيارها. الخادم نفسه لا يشترط المدينة.
         if ((cities.isNotEmpty || citiesLoading.value) && selectedCityId.value == null) {
           errors['city'] = 'pick_city_validation'.tr;
-        }
-        // الجامعة والاختصاص إجباريان من البكالوريوس فما فوق (كتعديل الملف الشخصي). فشل تحميلهما لا يعفي
-        // منهما: الشاشة تعرض «إعادة المحاولة». وحدها قائمة أكّد الخادم أنها فارغة لا يُشترط الاختيار منها.
-        if (requiresUniversityFields) {
-          if ((universities.isNotEmpty || !_referencesLoaded) && selectedUniversityId.value == null) {
-            errors['university'] = 'pick_university'.tr;
-          }
-          if ((specializations.isNotEmpty || !_referencesLoaded) && selectedSpecializationId.value == null) {
-            errors['specialization'] = 'pick_specialization'.tr;
-          }
         }
         break;
     }
@@ -676,7 +659,6 @@ class AuthController extends GetxController {
     selectedCityId.value = null;
     selectedGender.value = null;
     birthDate.value = null;
-    birthDateInvalid = false;
     selectedEducationLevel.value = null;
     selectedUniversityId.value = null;
     selectedSpecializationId.value = null;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -18,7 +19,6 @@ import '../../../widgets/design_system.dart';
 import '../../auth/widgets/register_form_widgets.dart';
 import '../controllers/search_controller.dart';
 import '../../../core/locale/plural.dart';
-import '../../../widgets/clipped_text.dart';
 
 /// مستويات الدورة وأنواع الدراسة التي يقبلها البحث — قيمة الخادم ومفتاح الترجمة.
 const _levelOptions = [
@@ -462,21 +462,45 @@ class _ScopeTabs extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final tabs = SearchScope.values;
-            final minTabWidth = constraints.maxWidth / tabs.length;
             return Obx(() {
               final selected = controller.selectedScope.value;
               final counts = Map<SearchScope, int>.of(controller.scopeCounts);
+              // التبويبات الأربعة ظاهرة دائماً: كان «مدرّبون» وعدده خارج الشاشة على هاتف عادي. حين لا يتسع
+              // العرض تُحذف الأيقونات أولاً، ثم الأعداد (مكررة في عناوين الأقسام).
+              late List<double> widths;
+              late ({bool icons, bool counts}) shown;
+              for (final option in [
+                (icons: true, counts: showCounts),
+                (icons: false, counts: showCounts),
+                (icons: false, counts: false),
+              ]) {
+                shown = option;
+                widths = [
+                  for (final scope in tabs)
+                    _ScopeTab.widthOf(
+                      context,
+                      label: scope.labelKey.tr,
+                      count: option.counts ? counts[scope] : null,
+                      icon: option.icons,
+                    ),
+                ];
+                if (_sum(widths) <= constraints.maxWidth) break;
+              }
+              final total = _sum(widths);
+              final cell = constraints.maxWidth / tabs.length;
+              final equal = widths.every((w) => w <= cell);
+              final extra = math.max(0.0, constraints.maxWidth - total) / tabs.length;
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final scope in tabs)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(minWidth: minTabWidth),
+                    for (final (i, scope) in tabs.indexed)
+                      SizedBox(
+                        width: equal ? cell : widths[i] + extra,
                         child: _ScopeTab(
                           label: scope.labelKey.tr,
-                          icon: scope.icon,
-                          count: showCounts ? counts[scope] : null,
+                          icon: shown.icons ? scope.icon : null,
+                          count: shown.counts ? counts[scope] : null,
                           selected: scope == selected,
                           onTap: () => controller.setScope(scope),
                         ),
@@ -492,6 +516,8 @@ class _ScopeTabs extends StatelessWidget {
   }
 }
 
+double _sum(List<double> values) => values.fold(0, (a, b) => a + b);
+
 class _ScopeTab extends StatelessWidget {
   const _ScopeTab({
     required this.label,
@@ -502,10 +528,44 @@ class _ScopeTab extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final IconData? icon;
   final int? count;
   final bool selected;
   final VoidCallback onTap;
+
+  static const double _sidePadding = 8;
+  static const double _iconSize = 16;
+  static const double _gap = 5;
+  static const double _countPadding = 6;
+
+  static TextStyle _labelStyle(Color? color) =>
+      AppFonts.tajawal(fontSize: AppTextSize.sm, fontWeight: FontWeight.w700, color: color);
+
+  static TextStyle _countStyle() =>
+      AppFonts.tajawal(fontSize: AppTextSize.xs, fontWeight: FontWeight.w700, color: AppColors.primaryInk);
+
+  /// العرض الذي يحتاجه التبويب كاملاً بخط الجهاز الحالي.
+  static double widthOf(BuildContext context, {required String label, required int? count, required bool icon}) {
+    // نفس النمط الذي يرثه النص داخل Material (تباعد الحروف مثلاً)، وإلا نقص القياس بكسلاً أو اثنين.
+    final inherited = Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: inherited.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width.ceilToDouble();
+      painter.dispose();
+      return width;
+    }
+
+    return _sidePadding * 2 +
+        measure(label, _labelStyle(null)) +
+        (icon ? _iconSize + _gap : 0) +
+        (count == null ? 0 : _gap + _countPadding * 2 + measure('$count', _countStyle())) +
+        1;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -532,35 +592,26 @@ class _ScopeTab extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 40),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: _sidePadding, vertical: 8),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 16, color: selected ? AppColors.primary : AppColors.textSecondary),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: AppFonts.tajawal(fontSize: AppTextSize.sm, fontWeight: FontWeight.w700, color: foreground),
-                    ),
+                    if (icon != null) ...[
+                      Icon(icon, size: _iconSize, color: selected ? AppColors.primary : AppColors.textSecondary),
+                      const SizedBox(width: _gap),
+                    ],
+                    Flexible(child: Text(label, maxLines: 1, softWrap: false, style: _labelStyle(foreground))),
                     if (count != null) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: _gap),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           color: selected ? AppColors.surfaceVariant : AppColors.card.withValues(alpha: 0.7),
                           borderRadius: AppCorners.full,
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                          child: Text(
-                            '$count',
-                            textDirection: TextDirection.ltr,
-                            style: AppFonts.tajawal(
-                              fontSize: AppTextSize.xs,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryInk,
-                            ),
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: _countPadding, vertical: 1),
+                          child: Text('$count', textDirection: TextDirection.ltr, style: _countStyle()),
                         ),
                       ),
                     ],
@@ -880,7 +931,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                     },
                     child: previewing
                         ? const SizedBox(width: 22, height: 22, child: AppInlineLoader(size: 22, color: Colors.white))
-                        : ClippedText(_submitLabel(count), maxLines: 1),
+                        : FittedBox(fit: BoxFit.scaleDown, child: Text(_submitLabel(count), maxLines: 1)),
                   );
                 }),
               ),

@@ -230,8 +230,8 @@ class CourseModel {
     return (end.difference(start).inDays / 7).ceil();
   }
 
-  /// موعد البدء كـ «22 تشرين الأول» (null إن لم يُرسل الخادم تاريخاً صالحاً).
-  String? get startDayMonth => JsonHelpers.formatDayMonth(startDate);
+  /// موعد البدء كـ «22 تشرين الأول»، ومع السنة إن لم تكن الحالية (null إن لم يُرسل الخادم تاريخاً صالحاً).
+  String? get startShortDate => JsonHelpers.formatShortDate(startDate);
 
   /// جلسة يوم واحد: تاريخ البدء والانتهاء نفس اليوم.
   bool get isSingleDay {

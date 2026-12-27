@@ -12,7 +12,6 @@ import '../../../widgets/app_widgets.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/interest_picker_sheet.dart';
 import 'login_page_metrics.dart';
-import '../../../core/utils/typed_date.dart';
 import '../../../theme/app_motion.dart';
 import '../../../widgets/clipped_text.dart';
 
@@ -192,46 +191,31 @@ class RegisterSegmentedProgress extends StatelessWidget {
             );
           }),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: List.generate(3, (i) {
             final active = i == currentStep;
             final done = i < currentStep;
             return Expanded(
-              child: Column(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  AnimatedContainer(
-                    duration: AppMotion.normal,
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: active || done ? AppColors.primary : AppColors.indicatorFill,
-                      border: Border.all(color: active ? AppColors.primary : Colors.transparent, width: 2),
-                    ),
-                    child: Center(
-                      child: done
-                          ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
-                          : Text(
-                              '${i + 1}',
-                              style: AppFonts.tajawal(
-                                color: active ? Colors.white : AppColors.textSecondary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: AppTextSize.sm,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  ClippedText(
-                    _labels[i].tr,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: AppFonts.tajawal(
-                      fontSize: AppTextSize.xs,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      color: active ? AppColors.primaryInk : AppColors.textSecondary,
-                      height: 1.2,
+                  if (done) ...[
+                    const Icon(Icons.check_rounded, color: AppColors.primaryInk, size: 14),
+                    const SizedBox(width: 2),
+                  ],
+                  Flexible(
+                    child: ClippedText(
+                      _labels[i].tr,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: AppFonts.tajawal(
+                        fontSize: AppTextSize.xs,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        color: active ? AppColors.primaryInk : AppColors.textSecondary,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                 ],
@@ -394,28 +378,56 @@ class RegisterGradientButton extends StatelessWidget {
 }
 
 class RegisterGhostButton extends StatelessWidget {
-  const RegisterGhostButton({super.key, required this.label, required this.onPressed, this.primaryText = false});
+  const RegisterGhostButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.primaryText = false,
+    this.filled = false,
+    this.compact = false,
+  });
 
   final String label;
   final VoidCallback? onPressed;
   final bool primaryText;
 
+  /// خلفية بنفسجية فاتحة بدل الإطار.
+  final bool filled;
+
+  /// هامش جانبي أضيق لزرين متجاورين.
+  final bool compact;
+
+  static const double compactPadding = 10;
+
+  static TextStyle labelStyle(Color color) =>
+      AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: AppTextSize.lg, color: color);
+
   @override
   Widget build(BuildContext context) {
-    final color = primaryText ? AppColors.primary : AppColors.textSecondary;
+    final color = filled || (compact && primaryText)
+        ? AppColors.primaryInk
+        : primaryText
+        ? AppColors.primary
+        : AppColors.textSecondary;
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
         foregroundColor: color,
-        side: BorderSide(color: primaryText ? AppColors.primary.withValues(alpha: 0.35) : AppColors.borderNeutral),
+        padding: compact ? const EdgeInsets.symmetric(horizontal: compactPadding) : null,
+        side: filled
+            ? BorderSide.none
+            : BorderSide(color: primaryText ? AppColors.primary.withValues(alpha: 0.35) : AppColors.borderNeutral),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
-        backgroundColor: Colors.transparent,
+        backgroundColor: filled ? const Color(0xFFE6E2FF) : Colors.transparent,
       ),
-      child: Text(
-        label,
-        style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: AppTextSize.lg, color: color),
-      ),
+      // نصف العرض: كلمة لا تتسع مع الخط الكبير تصغر بدل أن تنكسر على سطرين.
+      child: compact
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1, style: labelStyle(color)),
+            )
+          : Text(label, textAlign: TextAlign.center, style: labelStyle(color)),
     );
   }
 }
@@ -755,148 +767,6 @@ class RegisterInterestChips extends StatelessWidget {
           }).toList(),
         );
       },
-    );
-  }
-}
-
-/// حقل التاريخ: يُكتب باليد («يوم/شهر/سنة»، تُضاف «/» تلقائياً، ويُقبل «2000/9/1» أيضاً) ويترتّب عند الانتهاء،
-/// وأيقونة التقويم تفتح التقويم للاختيار. كان الحقل يفتح نافذة Flutter فقط، وكتابة التاريخ فيها ترفض
-/// أي صيغة غير صيغة اللغة بالضبط («التنسيق غير صالح»).
-class TypedDateField extends StatefulWidget {
-  const TypedDateField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    required this.firstDate,
-    required this.lastDate,
-    this.onInvalidChanged,
-    this.initialPickerDate,
-    this.errorText,
-  });
-
-  final String label;
-  final DateTime? value;
-  final ValueChanged<DateTime?> onChanged;
-
-  /// true: في الحقل نص ليس تاريخاً صحيحاً ضمن المدى ([onChanged] يعيد null له وللحقل الفارغ معاً).
-  final ValueChanged<bool>? onInvalidChanged;
-  final DateTime firstDate;
-  final DateTime lastDate;
-  final DateTime? initialPickerDate;
-  final String? errorText;
-
-  @override
-  State<TypedDateField> createState() => _TypedDateFieldState();
-}
-
-class _TypedDateFieldState extends State<TypedDateField> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.value == null ? '' : TypedDate.display(widget.value!),
-  );
-  final FocusNode _focus = FocusNode();
-  String? _localError;
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(_onFocusChange);
-  }
-
-  @override
-  void didUpdateWidget(covariant TypedDateField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final value = widget.value;
-    // قيمة من الخارج (التقويم أو بيانات محفوظة) تختلف عمّا في الحقل: نعرضها.
-    if (value != null && TypedDate.parse(_text.text) != value && !_focus.hasFocus) {
-      _text.text = TypedDate.display(value);
-    }
-  }
-
-  @override
-  void dispose() {
-    _focus.removeListener(_onFocusChange);
-    _focus.dispose();
-    _text.dispose();
-    super.dispose();
-  }
-
-  bool _inRange(DateTime d) => !d.isBefore(widget.firstDate) && !d.isAfter(widget.lastDate);
-
-  void _onChanged(String text) {
-    final date = TypedDate.parse(text);
-    final valid = date != null && _inRange(date);
-    widget.onChanged(valid ? date : null);
-    widget.onInvalidChanged?.call(!valid && text.trim().isNotEmpty);
-    // الخطأ يختفي مع أول تعديل كبقية الحقول، ويعود عند الخروج إن بقي التاريخ غير صحيح.
-    if (_localError != null) setState(() => _localError = null);
-  }
-
-  /// عند الخروج من الحقل: يترتّب التاريخ الصحيح (01/09/2000)، ويظهر الخطأ لغير الصحيح.
-  void _onFocusChange() {
-    if (_focus.hasFocus) return;
-    final text = _text.text.trim();
-    if (text.isEmpty) {
-      setState(() => _localError = null);
-      return;
-    }
-    final date = TypedDate.parse(text);
-    setState(() {
-      if (date == null) {
-        _localError = 'date_invalid'.tr;
-      } else if (!_inRange(date)) {
-        _localError = 'date_out_of_range'.tr;
-      } else {
-        _localError = null;
-        _text.text = TypedDate.display(date);
-      }
-    });
-  }
-
-  Future<void> _pick() async {
-    _focus.unfocus();
-    final current = TypedDate.parse(_text.text);
-    final initial = current != null && _inRange(current) ? current : (widget.initialPickerDate ?? widget.lastDate);
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial.isAfter(widget.lastDate) ? widget.lastDate : initial,
-      firstDate: widget.firstDate,
-      lastDate: widget.lastDate,
-      // الكتابة في الحقل نفسه؛ نافذة Flutter للتقويم فقط (كتابتها كانت ترفض الصيغ المألوفة).
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _localError = null;
-      _text.text = TypedDate.display(picked);
-    });
-    widget.onChanged(picked);
-    widget.onInvalidChanged?.call(false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _text,
-      focusNode: _focus,
-      keyboardType: TextInputType.datetime,
-      // الأرقام من اليسار إلى اليمين حتى بالعربية: «01/09/2000».
-      textDirection: TextDirection.ltr,
-      textAlign: Directionality.of(context) == TextDirection.rtl ? TextAlign.right : TextAlign.left,
-      inputFormatters: [LengthLimitingTextInputFormatter(12), const TypedDateInputFormatter()],
-      onChanged: _onChanged,
-      onSubmitted: (_) => _focus.unfocus(),
-      style: AppFonts.tajawal(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-      decoration: RegisterDecor.fieldDecoration(
-        label: widget.label,
-        hint: 'date_typed_hint'.tr,
-        errorText: _localError ?? widget.errorText,
-        prefixIcon: IconButton(
-          tooltip: 'pick_date'.tr,
-          icon: const Icon(Icons.calendar_today_rounded, color: AppColors.primary),
-          onPressed: _pick,
-        ),
-      ),
     );
   }
 }

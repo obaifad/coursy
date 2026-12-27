@@ -158,7 +158,27 @@ void main() {
 
   test('education helpers', () {
     expect(EducationLevelUtils.formatApiDate(DateTime(2000, 3, 5)), '2000-03-05');
-    expect(EducationLevelUtils.label('Master'), 'edu_master'.tr);
+    expect(EducationLevelUtils.levels, ['primary', 'preparatory', 'secondary', 'university', 'graduate']);
+    // قيم 1.0.3 كما حوّلها الخادم.
+    const legacy = {
+      'High School': 'secondary',
+      'high_school': 'secondary',
+      'Diploma': 'university',
+      'Bachelor': 'university',
+      'Master': 'graduate',
+      'PhD': 'graduate',
+    };
+    legacy.forEach((old, now) => expect(EducationLevelUtils.normalize(old), now, reason: old));
+    expect(EducationLevelUtils.normalize(' University '), 'university');
+    expect(EducationLevelUtils.normalize('  '), isNull);
+    expect(EducationLevelUtils.normalize('kindergarten'), 'kindergarten', reason: 'unknown values are kept');
+    expect(EducationLevelUtils.levels.where(EducationLevelUtils.showsUniversityFields), ['university', 'graduate']);
+    for (final keys in AppTranslations().keys.values) {
+      for (final level in EducationLevelUtils.levels) {
+        expect(keys['edu_$level'], isNotEmpty, reason: level);
+      }
+    }
+    expect(EducationLevelUtils.label('Master'), 'edu_graduate'.tr);
     expect(EducationLevelUtils.label('Other'), 'Other');
   });
 

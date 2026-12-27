@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/utils/reset_identifier.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import 'register_form_widgets.dart';
@@ -128,6 +129,7 @@ class _ChangeEmailSheetState extends State<ChangeEmailSheet> {
             enabled: !_saving,
             keyboardType: widget.isPhone ? TextInputType.phone : TextInputType.emailAddress,
             textDirection: TextDirection.ltr,
+            inputFormatters: [if (widget.isPhone) const AsciiDigitsFormatter()],
             textInputAction: TextInputAction.next,
             autofillHints: [widget.isPhone ? AutofillHints.telephoneNumber : AutofillHints.email],
             decoration: InputDecoration(

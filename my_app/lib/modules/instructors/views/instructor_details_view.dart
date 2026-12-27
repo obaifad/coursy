@@ -241,28 +241,35 @@ class _InstructorInfoTab extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    // Obx هنا لا في الصفحة: CollapsingHeroScope يبني محتواه خارج Obx الصفحة، فكان العدد يبقى 0
-                    // حتى أول تمرير. وقبل وصوله (أو إن تعذّر) «—» بدل صفر غير صحيح.
-                    child: Obx(() {
-                      final total = controller.totalCourses.value;
-                      final unknown =
-                          total == 0 && (controller.isLoadingCourses.value || controller.coursesError.value != null);
-                      return _StatChip(label: 'stat_courses'.tr, value: unknown ? '—' : '$total');
-                    }),
+              // Obx هنا لا في الصفحة: CollapsingHeroScope يبني محتواه خارج Obx الصفحة، فكان العدد يبقى 0
+              // حتى أول تمرير. وقبل وصوله (أو إن تعذّر) «—»؛ والصفر المؤكد لا يُعرض، ولا خبرة غير مذكورة.
+              Obx(() {
+                final total = controller.totalCourses.value;
+                final unknown =
+                    total == 0 && (controller.isLoadingCourses.value || controller.coursesError.value != null);
+                final years = instructor!.experienceYears;
+                final showCourses = total > 0 || unknown;
+                if (!showCourses && years <= 0) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Row(
+                    children: [
+                      if (showCourses)
+                        Expanded(
+                          child: _StatChip(label: 'stat_courses'.tr, value: unknown ? '—' : '$total'),
+                        ),
+                      if (showCourses && years > 0) const SizedBox(width: 10),
+                      if (years > 0)
+                        Expanded(
+                          child: _StatChip(
+                            label: 'stat_experience'.tr,
+                            value: pluralTr('instructor_years_short', years),
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _StatChip(
-                      label: 'stat_experience'.tr,
-                      value: pluralTr('instructor_years_short', instructor!.experienceYears),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              }),
               if (instructor!.hourlyPrice != null || instructor!.sessionPrice != null) ...[
                 const SizedBox(height: 12),
                 SoftCard(

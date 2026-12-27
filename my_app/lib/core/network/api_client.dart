@@ -295,10 +295,11 @@ class ApiClient extends GetxService {
 
   static bool isAccountInactiveBody(dynamic body) => errorCodeFromBody(body) == accountInactiveCode;
 
-  /// طلب كان يحمل توكن وليس من مسارات الدخول/الخروج (التي تُرجع 401/403 كجزء طبيعي من عملها).
+  /// طلب كان يحمل توكن الجلسة الحالية (رد متأخر على جلسة سابقة لا يُخرج من الحساب الجديد) وليس من مسارات الدخول/الخروج (التي تُرجع 401/403 كجزء طبيعي من عملها).
   bool _endsSession(RequestOptions options) {
-    final hadToken = options.headers['Authorization']?.toString().startsWith('Bearer ') ?? false;
-    if (!hadToken) return false;
+    final token = _tokenStorage.token;
+    if (token == null || token.isEmpty) return false;
+    if (options.headers['Authorization'] != 'Bearer $token') return false;
     return !_authFlowPaths.any(options.path.startsWith);
   }
 

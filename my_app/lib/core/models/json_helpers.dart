@@ -198,20 +198,39 @@ abstract final class JsonHelpers {
   ];
   static const _monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  /// أسماء الأشهر الاثني عشر بلغة الواجهة.
+  static List<String> get monthNames => isArabicLocale() ? _monthsAr : _monthsEn;
+
   /// «22 تشرين الأول» / «22 Oct» — اليوم واسم الشهر بلغة الواجهة (أسماء الأشهر الشامية بالعربية).
   static String? formatDayMonth(String? value) {
     final date = tryParseDateOnly(value);
     if (date == null) return null;
-    final months = isArabicLocale() ? _monthsAr : _monthsEn;
-    return '${date.day} ${months[date.month - 1]}';
+    return '${date.day} ${monthNames[date.month - 1]}';
+  }
+
+  /// [formatDayMonth] مع السنة إن لم تكن السنة الحالية: «17 نيسان 2027» (بدونها يبدو الموعد قد مضى).
+  static String? formatShortDate(String? value, {DateTime? now}) {
+    final date = tryParseDateOnly(value);
+    if (date == null) return null;
+    final day = formatDayMonth(value)!;
+    return date.year == (now ?? DateTime.now()).year ? day : '$day ${date.year}';
+  }
+
+  /// مدى تاريخين كـ [formatShortDate]؛ السنة المشتركة تُكتب مرة واحدة في آخره.
+  static String? formatShortDateRange(String? start, String? end, {DateTime? now}) {
+    final from = tryParseDateOnly(start);
+    final to = tryParseDateOnly(end);
+    if (from == null) return formatShortDate(end, now: now);
+    if (to == null) return formatShortDate(start, now: now);
+    if (from.year == to.year) return '${formatDayMonth(start)} – ${formatShortDate(end, now: now)}';
+    return '${formatDayMonth(start)} ${from.year} – ${formatDayMonth(end)} ${to.year}';
   }
 
   /// «24 كانون الأول 2026» / «24 December 2026» — نفس شكل «24 كانون الأول» في رأس الدورة مع السنة.
   static String formatFullDate(String? value) {
     final date = tryParseDateOnly(value);
     if (date == null) return formatDisplayDate(value);
-    final months = isArabicLocale() ? _monthsAr : _monthsEn;
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
+    return '${date.day} ${monthNames[date.month - 1]} ${date.year}';
   }
 
   /// يحلّل تاريخاً من API (YYYY-MM-DD أو ISO-8601) للمقارنة اليومية.

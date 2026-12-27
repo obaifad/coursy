@@ -16,7 +16,20 @@ class CourseRowCard extends StatelessWidget {
     final city = course.instituteCity?.trim() ?? '';
     final institute = [course.institute.trim(), city].where((p) => p.isNotEmpty).join(' • ');
     final duration = _shortDuration(course);
+    // خط كبير: «بلا تقييم» كانت تزاحم المدة فيُقصّ الاثنان.
+    final largeText = CourseCardMetrics.textScaleOf(context) > 1.1;
     final percent = course.originalPriceLabel == null ? null : course.discountPercent;
+
+    final meta = <Widget>[
+      // قارئ الشاشة يقرأ المدة كاملة («120 ساعة») لا المختصرة.
+      if (duration != null)
+        Semantics(
+          label: course.duration,
+          excludeSemantics: true,
+          child: AppRowMeta(icon: Icons.schedule_rounded, text: duration),
+        ),
+      if (course.hasRating || duration == null || !largeText) CourseRatingBadge(course: course, showCount: false),
+    ];
 
     return AppRowCard(
       onTap: onTap,
@@ -29,19 +42,14 @@ class CourseRowCard extends StatelessWidget {
         children: [
           Expanded(
             flex: 5,
-            child: AppRowMetaLine(
-              spacing: 8,
-              items: [
-                // قارئ الشاشة يقرأ المدة كاملة («120 ساعة») لا المختصرة.
-                if (duration != null)
-                  Semantics(
-                    label: course.duration,
-                    excludeSemantics: true,
-                    child: AppRowMeta(icon: Icons.schedule_rounded, text: duration),
-                  ),
-                CourseRatingBadge(course: course, showCount: false),
-              ],
-            ),
+            // خط كبير: يصغر الصف كله قليلاً بدل قصّ المدة إلى «120…».
+            child: largeText
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: meta),
+                  )
+                : AppRowMetaLine(spacing: 8, items: meta),
           ),
           const SizedBox(width: 8),
           Flexible(

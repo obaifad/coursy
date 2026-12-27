@@ -85,13 +85,14 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('an instructor with no courses shows 0', (tester) async {
+  testWidgets('an instructor with no courses: no «0 courses» tile', (tester) async {
     await registerFakes(loggedIn: true, locale: 'ar');
     final c = await open(tester);
     c.courses.clear();
     c.totalCourses.value = 0;
     await tester.pump();
-    expect(shownCount(tester), '0');
+    final chips = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_StatChip', skipOffstage: false);
+    expect(find.descendant(of: chips, matching: find.text('stat_courses'.tr, skipOffstage: false)), findsNothing);
     await close(tester);
   });
 }

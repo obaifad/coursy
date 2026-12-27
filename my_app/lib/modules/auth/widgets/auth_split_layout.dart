@@ -6,6 +6,7 @@ import '../../../core/locale/locale_rebuild.dart';
 import '../../../theme/app_colors.dart';
 import 'login_hero_header.dart';
 import 'login_page_metrics.dart';
+import 'study_book_illustration.dart';
 
 enum AuthSplitHeroVariant { login, register }
 
@@ -61,12 +62,6 @@ class AuthSplitHeroPanel extends StatelessWidget {
   final AuthSplitHeroVariant variant;
   final LoginPageMetrics metrics;
 
-  static const _heroGradient = LinearGradient(
-    colors: [AppColors.surfaceSoft, Color(0xFFEFEAFF), Color(0xFFE0D6FF)],
-    begin: Alignment.topRight,
-    end: Alignment.bottomLeft,
-  );
-
   @override
   Widget build(BuildContext context) {
     return Obx(() {
@@ -74,7 +69,7 @@ class AuthSplitHeroPanel extends StatelessWidget {
       final isRegister = variant == AuthSplitHeroVariant.register;
 
       return DecoratedBox(
-        decoration: const BoxDecoration(gradient: _heroGradient),
+        decoration: const BoxDecoration(gradient: LoginHeroHeader.gradient),
         child: Center(
           // قابلة للتمرير عند ضيق الارتفاع (الوضع الأفقي + تكبير الخط) بدل أن تفيض.
           child: SingleChildScrollView(
@@ -83,7 +78,7 @@ class AuthSplitHeroPanel extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AuthSecurityIllustration(size: metrics.illustrationSize),
+                StudyBookIllustration(height: metrics.illustrationSize * 1.2),
                 SizedBox(height: metrics.sectionGap + 8),
                 Text(
                   isRegister ? 'register_title'.tr : 'login_welcome_back'.tr,
@@ -91,7 +86,7 @@ class AuthSplitHeroPanel extends StatelessWidget {
                   style: AppFonts.tajawal(
                     fontSize: metrics.welcomeTitleSize,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.authHeroTitle,
+                    color: Colors.white,
                     height: 1.2,
                   ),
                 ),
@@ -102,7 +97,7 @@ class AuthSplitHeroPanel extends StatelessWidget {
                   style: AppFonts.tajawal(
                     fontSize: metrics.welcomeSubtitleSize,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primaryInk,
+                    color: Colors.white,
                     height: 1.4,
                   ),
                 ),
@@ -113,7 +108,7 @@ class AuthSplitHeroPanel extends StatelessWidget {
                   style: AppFonts.tajawal(
                     fontSize: AppTextSize.snap(metrics.welcomeSubtitleSize - 1),
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
+                    color: AppColors.surfaceVariant,
                     height: 1.55,
                   ),
                 ),

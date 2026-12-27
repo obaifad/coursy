@@ -100,7 +100,7 @@ class _BoardingMain extends StatelessWidget {
     final level = (course.levelCode ?? '').trim().isEmpty ? '' : course.level.trim();
     final eyebrow = [category, level].where((p) => p.isNotEmpty).join(' · ');
     final place = [course.institute.trim(), course.instituteCity?.trim() ?? ''].where((p) => p.isNotEmpty).join(' · ');
-    final start = course.startDayMonth;
+    final start = course.startShortDate;
     final weeks = course.durationWeeks;
     final duration = weeks != null ? pluralTr('card_weeks', weeks) : (course.duration == '—' ? null : course.duration);
 
@@ -161,14 +161,18 @@ class _BoardingMain extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: start == null ? MainAxisAlignment.end : MainAxisAlignment.spaceBetween,
               children: [
+                // التاريخ أطول من المدة («17 كانون الثاني 2027»).
                 if (start != null)
                   Flexible(
+                    flex: 3,
                     child: _BoardingPoint(label: 'card_starts'.tr, value: start),
                   ),
-                const Spacer(),
+                if (start != null && duration != null) const SizedBox(width: 8),
                 if (duration != null)
                   Flexible(
+                    flex: 2,
                     child: _BoardingPoint(label: 'card_duration'.tr, value: duration, alignEnd: true),
                   ),
               ],

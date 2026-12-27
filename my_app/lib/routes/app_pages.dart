@@ -163,7 +163,7 @@ class AppPages {
         ProfileController.ensureRegistered();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!Get.isRegistered<ProfileController>()) return;
-          Get.find<ProfileController>().refreshForEdit();
+          Get.find<ProfileController>().openForEdit();
         });
       }),
     ),

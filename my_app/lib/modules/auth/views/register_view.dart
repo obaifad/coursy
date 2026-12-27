@@ -7,17 +7,23 @@ import '../../../theme/app_fonts.dart';
 import '../../../core/config/api_config.dart';
 import '../../../core/locale/locale_rebuild.dart';
 import '../../../core/utils/external_launcher.dart';
+import '../../../core/utils/reset_identifier.dart';
 import '../../../core/responsive/responsive.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_system_ui.dart';
 import '../controllers/auth_controller.dart';
+import '../widgets/auth_phone_page.dart';
 import '../widgets/auth_split_layout.dart';
+import '../widgets/login_hero_header.dart';
 import '../widgets/login_page_metrics.dart';
 import '../widgets/register_form_widgets.dart';
 import '../../../widgets/app_select_field.dart';
 import '../../../widgets/app_selection_sheet.dart';
+import '../../../widgets/birth_date_field.dart';
 import '../../../widgets/design_system.dart';
+import '../../../widgets/gender_picker.dart';
 import '../../../theme/app_motion.dart';
 
 /// خانة الموافقة على شروط الاستخدام وسياسة الخصوصية (روابط صفحات الموقع بلغة التطبيق).
@@ -93,6 +99,7 @@ class _FieldErrorText extends StatelessWidget {
 final List<TextInputFormatter> _maxLengthFormatters = [LengthLimitingTextInputFormatter(255)];
 
 final List<TextInputFormatter> _phoneInputFormatters = [
+  const AsciiDigitsFormatter(),
   FilteringTextInputFormatter.digitsOnly,
   LengthLimitingTextInputFormatter(10),
 ];
@@ -110,8 +117,6 @@ class _RegisterViewState extends State<RegisterView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!Get.isRegistered<AuthController>()) return;
-      // حقل التاريخ يُبنى من جديد بلا النص غير الصحيح الذي كان فيه.
-      controller.birthDateInvalid = false;
       Get.find<AuthController>().prepareRegisterReferenceData();
     });
   }
@@ -122,100 +127,152 @@ class _RegisterViewState extends State<RegisterView> {
   Widget build(BuildContext context) {
     final metrics = LoginPageMetrics.of(context);
 
-    return Theme(
-      data: Theme.of(context).copyWith(textTheme: AppFonts.tajawalTextTheme(Theme.of(context).textTheme)),
-      child: Scaffold(
-        backgroundColor: metrics.useSplitLayout ? Colors.white : AppColors.surfaceSoft,
-        resizeToAvoidBottomInset: true,
-        body: SafeArea(
-          child: Obx(() {
+    return AppStatusBar(
+      lightIcons: !metrics.useSplitLayout,
+      child: Theme(
+        data: Theme.of(context).copyWith(textTheme: AppFonts.tajawalTextTheme(Theme.of(context).textTheme)),
+        child: Scaffold(
+          backgroundColor: metrics.useSplitLayout ? Colors.white : const Color(0xFFF3F1FF),
+          resizeToAvoidBottomInset: true,
+          body: Obx(() {
             final _ = localeRebuildToken;
-            final step = controller.registerStep.value;
-            final loading = controller.isAdvancingStep.value || controller.isSubmittingRegister.value;
-            final keyboardInset = context.keyboardInset;
-            final bottomPad = keyboardInset > 0 ? keyboardInset + 16 : metrics.pageVerticalPadding + 16;
+            final stepLabel = 'register_step'.trParams({'step': '${controller.registerStep.value + 1}'});
+            final form = _RegisterFormBody(metrics: metrics);
 
-            final registerContent = Column(
-              mainAxisSize: MainAxisSize.min,
+            if (metrics.useSplitLayout) {
+              return SafeArea(
+                child: AuthSplitLayout(
+                  metrics: metrics,
+                  heroVariant: AuthSplitHeroVariant.register,
+                  bottomInset: context.keyboardInset,
+                  form: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppLogo(height: metrics.logoHeight, alignment: AlignmentDirectional.centerStart),
+                      SizedBox(height: metrics.sectionGap),
+                      _RegisterSplitTitle(stepLabel: stepLabel),
+                      SizedBox(height: metrics.sectionGap),
+                      form,
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return AuthPhonePage(
+              metrics: metrics,
+              header: LoginHeroHeader(
+                metrics: metrics,
+                title: 'register_title'.tr,
+                subtitle: stepLabel,
+                onBack: controller.previousRegisterStep,
+                short: true,
+              ),
+              child: form,
+            );
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+/// عنوان الشاشة مع زر الرجوع على التابلت؛ على الهاتف هما في الرأس.
+class _RegisterSplitTitle extends GetView<AuthController> {
+  const _RegisterSplitTitle({required this.stepLabel});
+
+  final String stepLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'back'.tr,
+          onPressed: controller.previousRegisterStep,
+          icon: const Icon(Icons.arrow_back_rounded),
+          style: IconButton.styleFrom(backgroundColor: Colors.white),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('register_title'.tr, style: RegisterDecor.heading(context)),
+              const SizedBox(height: 2),
+              Text(stepLabel, style: RegisterDecor.subheading(context)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// الخطوات والحقول وأزرار التنقل في بطاقة واحدة، وتحتها «لدي حساب» و«زيارة كضيف».
+class _RegisterFormBody extends GetView<AuthController> {
+  const _RegisterFormBody({required this.metrics});
+
+  final LoginPageMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final step = controller.registerStep.value;
+      final loading = controller.isAdvancingStep.value || controller.isSubmittingRegister.value;
+      final error = controller.registerStepError.value;
+
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RegisterFloatingCard(
+            elevated: !metrics.useSplitLayout,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppLogo(
-                  height: metrics.logoHeight,
-                  alignment: metrics.useSplitLayout ? AlignmentDirectional.centerStart : Alignment.center,
-                ),
-                SizedBox(height: metrics.sectionGap),
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'back'.tr,
-                      onPressed: controller.previousRegisterStep,
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        shadowColor: AppColors.shadowPurple,
-                        elevation: metrics.useSplitLayout ? 0 : 2,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('register_title'.tr, style: RegisterDecor.heading(context)),
-                          const SizedBox(height: 2),
-                          Text(
-                            'register_step'.trParams({'step': '${step + 1}'}),
-                            style: RegisterDecor.subheading(context),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: metrics.sectionGap),
                 RegisterSegmentedProgress(currentStep: step),
-                if (controller.registerStepError.value != null && controller.registerStepError.value!.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                if (error != null && error.isNotEmpty) ...[
+                  _ErrorBanner(message: error),
                   SizedBox(height: metrics.fieldGap),
-                  _ErrorBanner(message: controller.registerStepError.value!),
                 ],
-                SizedBox(height: metrics.sectionGap),
-                RegisterFloatingCard(
-                  elevated: !metrics.useSplitLayout,
-                  child: AnimatedSwitcher(
-                    duration: AppMotion.normal,
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(animation),
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: KeyedSubtree(
-                      key: ValueKey<int>(step),
-                      child: _RegisterStepBody(
-                        step: step,
-                        fieldGap: metrics.fieldGap,
-                        nameFieldsInRow: metrics.useSplitLayout,
+                AnimatedSwitcher(
+                  duration: AppMotion.normal,
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(animation),
+                        child: child,
                       ),
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(step),
+                    child: _RegisterStepBody(
+                      step: step,
+                      fieldGap: metrics.fieldGap,
+                      nameFieldsInRow: MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop,
                     ),
                   ),
                 ),
-                if (step == 2) ...[SizedBox(height: metrics.fieldGap), const _TermsAgreement()],
-                SizedBox(height: metrics.sectionGap),
+                if (step == 2) const _TermsAgreement(),
+                SizedBox(height: metrics.fieldGap),
                 Row(
                   children: [
                     if (step > 0) ...[
                       Expanded(
                         child: RegisterGhostButton(
                           label: 'previous'.tr,
+                          compact: true,
                           onPressed: loading ? null : controller.previousRegisterStep,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                     ],
                     Expanded(
                       flex: step > 0 ? 2 : 1,
@@ -239,87 +296,27 @@ class _RegisterViewState extends State<RegisterView> {
                     ),
                   ],
                 ),
-                SizedBox(height: metrics.fieldGap),
-                Center(child: _SignInLink()),
-                const SizedBox(height: 8),
-                RegisterGhostButton(
-                  label: 'continue_as_guest'.tr,
-                  primaryText: true,
-                  onPressed: AppNavigation.enterAsGuest,
-                ),
               ],
-            );
-
-            if (metrics.useSplitLayout) {
-              return AuthSplitLayout(
-                metrics: metrics,
-                heroVariant: AuthSplitHeroVariant.register,
-                bottomInset: keyboardInset,
-                form: registerContent,
-              );
-            }
-
-            return DecoratedBox(
-              decoration: const BoxDecoration(gradient: RegisterDecor.background),
-              child: LayoutBuilder(
-                builder: (context, viewport) {
-                  return SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      metrics.horizontalPadding,
-                      metrics.pageVerticalPadding + 16,
-                      metrics.horizontalPadding,
-                      bottomPad,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: viewport.maxHeight),
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: metrics.maxContentWidth),
-                          child: registerContent,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            );
-          }),
-        ),
-      ),
-    );
-  }
-}
-
-class _SignInLink extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Text(
-          'have_account_prefix'.tr,
-          style: AppFonts.tajawal(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-        ),
-        TextButton(
-          onPressed: () => Get.offNamed(AppRoutes.login),
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            minimumSize: const Size(48, 44),
-          ),
-          child: Text(
-            'sign_in'.tr,
-            style: AppFonts.tajawal(
-              color: AppColors.primaryInk,
-              fontWeight: FontWeight.w800,
-              decoration: TextDecoration.underline,
-              decorationColor: AppColors.primaryInk,
             ),
           ),
-        ),
-      ],
-    );
+          const SizedBox(height: 16),
+          AuthButtonPair(
+            first: RegisterGhostButton(
+              label: 'have_account_short'.tr,
+              filled: true,
+              compact: true,
+              onPressed: () => Get.offNamed(AppRoutes.login),
+            ),
+            second: RegisterGhostButton(
+              label: 'guest_visit_short'.tr,
+              primaryText: true,
+              compact: true,
+              onPressed: AppNavigation.enterAsGuest,
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 
@@ -445,47 +442,27 @@ class _RegisterStepBody extends GetView<AuthController> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              'gender_optional'.tr,
-              style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: AppTextSize.md),
-            ),
-            const SizedBox(height: 8),
             Obx(
-              () => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  RegisterChoiceChip(
-                    label: 'male'.tr,
-                    selected: controller.selectedGender.value == 'male',
-                    // الضغط على المختار يلغيه: الجنس اختياري.
-                    onTap: () => controller.setGender(controller.selectedGender.value == 'male' ? null : 'male'),
-                  ),
-                  RegisterChoiceChip(
-                    label: 'female'.tr,
-                    selected: controller.selectedGender.value == 'female',
-                    onTap: () => controller.setGender(controller.selectedGender.value == 'female' ? null : 'female'),
-                  ),
-                ],
+              () => GenderPicker(
+                value: controller.selectedGender.value,
+                onChanged: controller.setGender,
+                optional: true,
+                canClear: true,
+                errorText: _fieldError('gender'),
               ),
             ),
-            Obx(() {
-              final error = _fieldError('gender');
-              if (error == null) return const SizedBox.shrink();
-              return Padding(padding: const EdgeInsets.only(top: 6), child: _FieldErrorText(error));
-            }),
             const SizedBox(height: 16),
             Obx(() {
               final now = DateTime.now();
-              return TypedDateField(
-                label: 'birth_date_optional'.tr,
+              return BirthDateField(
                 value: controller.birthDate.value,
                 errorText: _fieldError('birthDate'),
                 firstDate: DateTime(1950),
                 lastDate: DateTime(now.year - 10, now.month, now.day),
-                initialPickerDate: DateTime(now.year - 20),
+                initialDate: DateTime(now.year - 18),
                 onChanged: controller.setBirthDate,
-                onInvalidChanged: (invalid) => controller.birthDateInvalid = invalid,
+                optional: true,
+                canClear: true,
               );
             }),
           ],
@@ -567,10 +544,10 @@ class _RegisterStepBody extends GetView<AuthController> {
               ),
             ),
             Obx(() {
-              if (!controller.requiresUniversityFields) return const SizedBox.shrink();
+              if (!controller.showsUniversityFields) return const SizedBox.shrink();
               final loadError = controller.referencesError.value;
               if (loadError != null && controller.universities.isEmpty) {
-                // الحقلان إجباريان: فشل تحميلهما يُعرض مع إعادة المحاولة بدل قائمتين لا تفتحان.
+                // فشل تحميلهما يُعرض مع إعادة المحاولة بدل قائمتين لا تفتحان.
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -608,7 +585,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                   else
                     AppSelectField<int>(
                       value: controller.selectedUniversityId.value,
-                      label: '${'university_label'.tr} *',
+                      label: 'university_optional'.tr,
                       hint: 'pick_university'.tr,
                       icon: Icons.account_balance_rounded,
                       errorText: controller.registerFieldErrors['university'],
@@ -634,7 +611,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                   else
                     AppSelectField<int>(
                       value: controller.selectedSpecializationId.value,
-                      label: '${'specialization_label'.tr} *',
+                      label: 'specialization_optional'.tr,
                       hint: 'pick_specialization'.tr,
                       icon: Icons.workspace_premium_outlined,
                       errorText: controller.registerFieldErrors['specialization'],
