@@ -96,7 +96,7 @@ void main() {
     expect(find.text(c.title), findsOneWidget);
     expect(find.text('معهد خطوة التعليمي'), findsOneWidget);
     expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
-    expect(find.textContaining(c.startDayMonth!), findsOneWidget);
+    expect(find.byIcon(Icons.calendar_today_rounded), findsOneWidget);
     expect(find.text(pluralTr('card_weeks', c.durationWeeks!)), findsOneWidget);
     expect(find.text(c.level), findsNothing);
     expect(find.textContaining('rating_none_short'.tr), findsNothing, reason: 'no «no ratings» text');
@@ -129,11 +129,11 @@ void main() {
 
   testWidgets('sessions replace weeks; a past start says so; nothing known shows the level', (tester) async {
     await pumpCard(tester, course({'start_date': '2099-04-17', 'sessions_count': 10}), screenWidth: 360);
-    expect(find.text('17 نيسان'), findsOneWidget);
+    expect(find.text('17/4/2099'), findsOneWidget);
     expect(find.text('10 جلسات'), findsOneWidget);
 
     await pumpCard(tester, course({'start_date': '2020-04-17', 'end_date': null}), screenWidth: 360);
-    expect(find.text('بدأت 17 نيسان'), findsOneWidget);
+    expect(find.text('بدأت 17/4/2020'), findsOneWidget);
 
     final bare = course({'start_date': null, 'end_date': null});
     await pumpCard(tester, bare, screenWidth: 360);

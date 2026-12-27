@@ -72,23 +72,26 @@ class LoginPageMetrics {
     final heightScale = (height / 780).clamp(0.82, 1.06);
     final widthScale = (width / 390).clamp(0.88, 1.10);
     final scale = (heightScale * 0.55 + widthScale * 0.45);
+    // شاشة قصيرة، أو خط كبير على شاشة متوسطة: رأس مختصر بلا رسمة ليبقى زر «زيارة كضيف» ظاهراً بلا تمرير.
+    final textScale = MediaQuery.textScalerOf(context).scale(AppTextSize.lg) / AppTextSize.lg;
+    final tight = height / textScale < 660;
 
     return LoginPageMetrics(
-      logoHeight: (66 * scale).clamp(54.0, 78.0),
+      logoHeight: tight ? 40 : (66 * scale).clamp(54.0, 78.0),
       illustrationSize: (114 * scale).clamp(98.0, 130.0),
       horizontalPadding: (width * 0.055).clamp(16.0, 28.0),
       pageVerticalPadding: 0,
       headerTopPadding: (14 * scale).clamp(10.0, 18.0),
-      headerBottomPadding: (30 * scale).clamp(24.0, 38.0),
+      headerBottomPadding: tight ? 0 : (30 * scale).clamp(24.0, 38.0),
       // متجاوب مع الارتفاع لكن على درجات السلّم فقط.
       welcomeTitleSize: AppTextSize.snap((22 * scale).clamp(19.0, 24.0)),
       welcomeSubtitleSize: AppTextSize.snap((14 * scale).clamp(12.5, 15.0)),
       formVerticalPadding: (16 * scale).clamp(12.0, 20.0),
-      sectionGap: (20 * scale).clamp(16.0, 24.0),
+      sectionGap: tight ? 12 : (20 * scale).clamp(16.0, 24.0),
       fieldGap: 14,
       maxContentWidth: width - (width * 0.11).clamp(32.0, 56.0),
       splitPanelPadding: 0,
-      compactHeader: false,
+      compactHeader: tight,
       useSplitLayout: false,
     );
   }

@@ -171,57 +171,64 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
             // أسفل الشريط المثبّت لا خلفه.
             edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
             onRefresh: controller.refreshDetails,
-            child: AppHeaderSnap(
-              child: CustomScrollView(
-                controller: _scrollController,
-                // AlwaysScrollable: صفحة قصيرة لا تتمرّر عادةً فلا يعمل السحب للتحديث.
-                physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-                slivers: [
-                  _buildCourseHeroSliver(context: context, item: item, showTitleInBar: _showTitleInBar),
-                  SliverToBoxAdapter(child: _CourseHeaderSheet(item: item)),
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _CourseTabBarHeaderDelegate(tabController: _tabController),
-                  ),
-                  SliverPadding(
-                    // الصفحة لا تتقلّص مع لوحة المفاتيح (resizeToAvoidBottomInset: false)، فنضيف ارتفاعها
-                    // أسفل المحتوى ليبقى مربع تعليق التقييم قابلاً للتمرير فوقها.
-                    padding: EdgeInsets.fromLTRB(
-                      AppLayout.readableInset(context),
-                      12,
-                      AppLayout.readableInset(context),
-                      24 + MediaQuery.viewInsetsOf(context).bottom,
+            // تبويب أقصر يعيد الصفحة إلى أعلاها أثناء التخطيط بلا إشعار تمرير: كان العنوان يبقى فوق الغلاف.
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (n) {
+                if (n.depth == 0) _onScroll();
+                return false;
+              },
+              child: AppHeaderSnap(
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  // AlwaysScrollable: صفحة قصيرة لا تتمرّر عادةً فلا يعمل السحب للتحديث.
+                  physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                  slivers: [
+                    _buildCourseHeroSliver(context: context, item: item, showTitleInBar: _showTitleInBar),
+                    SliverToBoxAdapter(child: _CourseHeaderSheet(item: item)),
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _CourseTabBarHeaderDelegate(tabController: _tabController),
                     ),
-                    sliver: SliverToBoxAdapter(
-                      child: ListenableBuilder(
-                        listenable: _tabController,
-                        builder: (context, _) => AnimatedSwitcher(
-                          duration: AppMotion.fast,
-                          layoutBuilder: (current, previous) => Stack(
-                            alignment: Alignment.topCenter,
-                            children: [...previous, if (current != null) current],
-                          ),
-                          child: KeyedSubtree(
-                            key: ValueKey<int>(_tabController.index),
-                            child: Obx(
-                              () => Skeletonizer(
-                                enabled: controller.isLoading.value,
-                                child: switch (_tabController.index) {
-                                  0 => _OverviewTab(item: item),
-                                  1 => _ScheduleTab(item: item, controller: controller),
-                                  2 => _InstructorTab(item: item),
-                                  _ => _ReviewsTab(item: item, controller: controller),
-                                },
+                    SliverPadding(
+                      // الصفحة لا تتقلّص مع لوحة المفاتيح (resizeToAvoidBottomInset: false)، فنضيف ارتفاعها
+                      // أسفل المحتوى ليبقى مربع تعليق التقييم قابلاً للتمرير فوقها.
+                      padding: EdgeInsets.fromLTRB(
+                        AppLayout.readableInset(context),
+                        12,
+                        AppLayout.readableInset(context),
+                        24 + MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: ListenableBuilder(
+                          listenable: _tabController,
+                          builder: (context, _) => AnimatedSwitcher(
+                            duration: AppMotion.fast,
+                            layoutBuilder: (current, previous) => Stack(
+                              alignment: Alignment.topCenter,
+                              children: [...previous, if (current != null) current],
+                            ),
+                            child: KeyedSubtree(
+                              key: ValueKey<int>(_tabController.index),
+                              child: Obx(
+                                () => Skeletonizer(
+                                  enabled: controller.isLoading.value,
+                                  child: switch (_tabController.index) {
+                                    0 => _OverviewTab(item: item),
+                                    1 => _ScheduleTab(item: item, controller: controller),
+                                    2 => _InstructorTab(item: item),
+                                    _ => _ReviewsTab(item: item, controller: controller),
+                                  },
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  // محتوى أطول من الشاشة بقليل (نظرة عامة قصيرة): كان الغلاف يتوقف نصف مطويّ والعنوان مقطوعاً.
-                  AppCollapseRunway(collapseExtent: _CourseHero.collapseExtent(context)),
-                ],
+                    // محتوى أطول من الشاشة بقليل (نظرة عامة قصيرة): كان الغلاف يتوقف نصف مطويّ والعنوان مقطوعاً.
+                    AppCollapseRunway(collapseExtent: _CourseHero.collapseExtent(context)),
+                  ],
+                ),
               ),
             ),
           ),

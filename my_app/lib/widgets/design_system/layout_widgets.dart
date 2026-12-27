@@ -148,11 +148,14 @@ class AppSegmentedTabBar extends StatelessWidget {
 
   static TextStyle get _labelStyle => AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: AppTextSize.sm);
 
-  /// أعرض تسمية بين التبويبات، مقاسة بالخط الفعلي وحجم الخط في الجهاز. null = تبويب بلا نص معروف.
-  static double? _widestLabel(BuildContext context, List<Widget> tabs) {
+  /// أقل حشوة على جانبي النص حين تتوزع التبويبات حسب نصوصها.
+  static const double _minLabelPadding = 6;
+
+  /// عروض التسميات مقاسة بالخط الفعلي وحجم الخط في الجهاز. null = تبويب بلا نص معروف.
+  static List<double>? _labelWidths(BuildContext context, List<Widget> tabs) {
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
-    var widest = 0.0;
+    final widths = <double>[];
     for (final tab in tabs) {
       final text = tab is Tab ? tab.text : null;
       if (text == null) return null;
@@ -162,10 +165,10 @@ class AppSegmentedTabBar extends StatelessWidget {
         textScaler: scaler,
         maxLines: 1,
       )..layout();
-      if (painter.width > widest) widest = painter.width;
+      widths.add(painter.width);
       painter.dispose();
     }
-    return widest;
+    return widths;
   }
 
   @override
@@ -181,9 +184,14 @@ class AppSegmentedTabBar extends StatelessWidget {
             // هاتف 360dp وتنكمش يميناً بمؤشر ضيق، مع أن نصوصها تتّسع.
             final available = constraints.maxWidth - padding.horizontal;
             final perTab = tabs.isEmpty ? available : available / tabs.length;
-            final widest = _widestLabel(context, tabs);
-            final fits = widest != null ? widest + _labelGutter <= perTab : perTab >= _minTabExtent;
+            final widths = _labelWidths(context, tabs);
+            final fits = widths != null ? widths.every((w) => w + _labelGutter <= perTab) : perTab >= _minTabExtent;
             final scrollable = isScrollable || !fits;
+            // لا تتسع بخلايا متساوية لكنها تتسع معاً (خط كبير): كل تبويب بعرض نصه والباقي حشوة متساوية، فتظهر كلها.
+            final spare = widths == null || widths.isEmpty
+                ? 0.0
+                : (constraints.maxWidth - widths.fold(0.0, (a, b) => a + b) - 1) / (tabs.length * 2);
+            final sidePadding = !isScrollable && spare >= _minLabelPadding ? spare : 16.0;
             return TabBar(
               controller: controller,
               isScrollable: scrollable,
@@ -191,7 +199,7 @@ class AppSegmentedTabBar extends StatelessWidget {
               dividerColor: Colors.transparent,
               indicatorSize: TabBarIndicatorSize.tab,
               indicatorPadding: padding,
-              labelPadding: scrollable ? const EdgeInsets.symmetric(horizontal: 16) : EdgeInsets.zero,
+              labelPadding: scrollable ? EdgeInsets.symmetric(horizontal: sidePadding) : EdgeInsets.zero,
               overlayColor: WidgetStateProperty.all(Colors.transparent),
               splashBorderRadius: BorderRadius.circular(AppRadius.sm),
               indicator: BoxDecoration(

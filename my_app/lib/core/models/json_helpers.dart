@@ -206,6 +206,24 @@ abstract final class JsonHelpers {
     return '${date.day} ${months[date.month - 1]}';
   }
 
+  /// [formatDayMonth] مع السنة إن لم تكن السنة الحالية: «17 نيسان 2027» (بدونها يبدو الموعد قد مضى).
+  static String? formatShortDate(String? value, {DateTime? now}) {
+    final date = tryParseDateOnly(value);
+    if (date == null) return null;
+    final day = formatDayMonth(value)!;
+    return date.year == (now ?? DateTime.now()).year ? day : '$day ${date.year}';
+  }
+
+  /// مدى تاريخين كـ [formatShortDate]؛ السنة المشتركة تُكتب مرة واحدة في آخره.
+  static String? formatShortDateRange(String? start, String? end, {DateTime? now}) {
+    final from = tryParseDateOnly(start);
+    final to = tryParseDateOnly(end);
+    if (from == null) return formatShortDate(end, now: now);
+    if (to == null) return formatShortDate(start, now: now);
+    if (from.year == to.year) return '${formatDayMonth(start)} – ${formatShortDate(end, now: now)}';
+    return '${formatDayMonth(start)} ${from.year} – ${formatDayMonth(end)} ${to.year}';
+  }
+
   /// «24 كانون الأول 2026» / «24 December 2026» — نفس شكل «24 كانون الأول» في رأس الدورة مع السنة.
   static String formatFullDate(String? value) {
     final date = tryParseDateOnly(value);

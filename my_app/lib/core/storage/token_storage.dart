@@ -19,6 +19,9 @@ class TokenStorage extends GetxService {
   /// الجلسة من التخزين الآمن، لا خروجاً من المستخدم ([SessionDiagnostics]).
   static const _signedInMarkerKey = 'session_signed_in';
 
+  /// اختار «زيارة التطبيق كضيف»: الإقلاع التالي يفتح الرئيسية مباشرة بدل شاشة الدخول.
+  static const _guestModeKey = 'guest_mode';
+
   final SecureSessionStore _secure;
   late final GetStorage _legacyBox;
   bool _boxReady = false;
@@ -49,6 +52,14 @@ class TokenStorage extends GetxService {
   int? get studentId => _studentId.value;
   String? get token => _token.value;
   bool get isLoggedIn => _token.value != null && _token.value!.isNotEmpty;
+
+  /// ضيف اختار التصفّح بلا حساب من قبل. الدخول إلى حساب يلغيه.
+  bool get browsesAsGuest => !isLoggedIn && _boxReady && _legacyBox.read<bool>(_guestModeKey) == true;
+
+  Future<void> rememberGuest() async {
+    if (isLoggedIn || !_boxReady || browsesAsGuest) return;
+    await _legacyBox.write(_guestModeKey, true);
+  }
 
   Future<void> init() async {
     _legacyBox = GetStorage();
@@ -187,7 +198,10 @@ class TokenStorage extends GetxService {
       _token.value = token;
       await _secure.write(SessionKeys.accessToken, token);
       await _secure.write(SessionKeys.storageVersion, SessionKeys.currentStorageVersion);
-      if (_boxReady) await _legacyBox.write(_signedInMarkerKey, true);
+      if (_boxReady) {
+        await _legacyBox.write(_signedInMarkerKey, true);
+        await _legacyBox.remove(_guestModeKey);
+      }
     }
 
     if (name != null && name.isNotEmpty && userName.value != name) {

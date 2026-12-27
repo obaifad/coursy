@@ -69,13 +69,9 @@ class LoginView extends GetView<AuthController> {
                                   Center(
                                     child: ConstrainedBox(
                                       constraints: BoxConstraints(maxWidth: metrics.maxContentWidth),
-                                      child: Container(
-                                        width: double.infinity,
-                                        decoration: const BoxDecoration(gradient: RegisterDecor.background),
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: metrics.horizontalPadding,
-                                          vertical: metrics.formVerticalPadding,
-                                        ),
+                                      // بلا خلفية خاصة: تدرّج بعرض النموذج فقط كان يظهر مستطيلاً باهتاً خلفه.
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(vertical: metrics.formVerticalPadding),
                                         child: _LoginFormBody(metrics: metrics),
                                       ),
                                     ),
@@ -155,8 +151,11 @@ class _LoginFormBody extends GetView<AuthController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('login_title'.tr, style: RegisterDecor.heading(context)),
-        const SizedBox(height: 6),
-        Text('login_subtitle_email_phone'.tr, style: RegisterDecor.subheading(context)),
+        // شاشة قصيرة أو خط كبير: عنوان الحقل نفسه يقول «رقم الهاتف أو البريد»، والمساحة لزر الضيف.
+        if (!metrics.compactHeader || metrics.useSplitLayout) ...[
+          const SizedBox(height: 6),
+          Text('login_subtitle_email_phone'.tr, style: RegisterDecor.subheading(context)),
+        ],
         if (ApiConfig.loginNeedsNativePlatform) ...[const SizedBox(height: 12), const _WebLoginHint()],
         Obx(() {
           final err = controller.errorMessage.value;
