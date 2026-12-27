@@ -501,7 +501,7 @@ class EditProfileView extends GetView<ProfileController> {
                     ),
                   ),
                   Obx(() {
-                    if (!controller.requiresUniversityFields) return const SizedBox.shrink();
+                    if (!controller.showsUniversityFields) return const SizedBox.shrink();
                     return Column(
                       children: [
                         const SizedBox(height: 12),

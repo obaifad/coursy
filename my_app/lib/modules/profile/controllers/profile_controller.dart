@@ -107,7 +107,7 @@ class ProfileController extends GetxController with LatestLoadGuard {
   int _dataVersion = 0;
   final avatarDirty = false.obs;
 
-  static const educationLevels = ['High School', 'Diploma', 'Bachelor', 'Master', 'PhD'];
+  static const educationLevels = EducationLevelUtils.levels;
 
   /// معاينة الصورة المختارة قبل رفعها — في الذاكرة فقط؛ مسار image_picker مؤقت وقد يحذفه النظام.
   String? get displayAvatarLocalPath => pickedAvatarPath.value;
@@ -387,32 +387,28 @@ class ProfileController extends GetxController with LatestLoadGuard {
 
   void setEducationLevel(String? level) {
     selectedEducationLevel.value = EducationLevelUtils.normalize(level);
-    if (!EducationLevelUtils.requiresUniversityFields(selectedEducationLevel.value)) {
+    if (!EducationLevelUtils.showsUniversityFields(selectedEducationLevel.value)) {
       selectedUniversityId.value = null;
       selectedSpecializationId.value = null;
+    } else {
+      // عاد إلى مرحلة فيها جامعة بعد أن جرّب غيرها: يعود ما كان محفوظاً بدل حقلين فارغين.
+      selectedUniversityId.value ??= _baseline?.universityId;
+      selectedSpecializationId.value ??= _baseline?.specializationId;
     }
   }
 
-  bool get requiresUniversityFields => EducationLevelUtils.requiresUniversityFields(selectedEducationLevel.value);
-
-  String? validateProfile() {
-    if (requiresUniversityFields) {
-      if (selectedUniversityId.value == null) return 'pick_university'.tr;
-      if (selectedSpecializationId.value == null) return 'pick_specialization'.tr;
-    }
-    return null;
-  }
+  bool get showsUniversityFields => EducationLevelUtils.showsUniversityFields(selectedEducationLevel.value);
 
   /// الحقول الأكاديمية التي كانت ذات قيمة وصارت فارغة: تُرسَل صراحة (انظر [StudentProfilePayload.clearFields]).
-  /// يشمل ذلك الجامعة والتخصص حين يُغيَّر المستوى إلى ما لا يحتاجهما.
+  /// الجامعة والاختصاص يُمسحان فقط حين يغيّر الطالب مرحلته بنفسه إلى ما لا يحتاجهما: كانت مرحلة لا يعرفها
+  /// التطبيق تمسحهما عند حفظ أي تعديل آخر.
   Set<String> _clearedAcademicFields() {
     final level = selectedEducationLevel.value ?? '';
-    final university = requiresUniversityFields ? selectedUniversityId.value : null;
-    final specialization = requiresUniversityFields ? selectedSpecializationId.value : null;
+    final leftUniversity = !showsUniversityFields && level != (_baseline?.educationLevel ?? '');
     return {
       if ((_baseline?.educationLevel ?? '').isNotEmpty && level.isEmpty) 'education_level',
-      if (_baseline?.universityId != null && university == null) 'university_id',
-      if (_baseline?.specializationId != null && specialization == null) 'specialization_id',
+      if (_baseline?.universityId != null && leftUniversity) 'university_id',
+      if (_baseline?.specializationId != null && leftUniversity) 'specialization_id',
       if ((_baseline?.categoryIds ?? const []).isNotEmpty && selectedCategoryIds.isEmpty) 'preferred_categories',
     };
   }
@@ -428,11 +424,6 @@ class ProfileController extends GetxController with LatestLoadGuard {
 
   Future<void> saveProfile() async {
     if (!hasChanges.value) return;
-    final validationError = validateProfile();
-    if (validationError != null) {
-      AppToast.show('alert'.tr, validationError);
-      return;
-    }
 
     isSaving.value = true;
     saveSucceeded.value = false;
@@ -461,7 +452,7 @@ class ProfileController extends GetxController with LatestLoadGuard {
       final firstName = firstNameController.text.trim();
       final lastName = lastNameController.text.trim();
       final phone = phoneController.text.trim();
-      final needsUniversity = requiresUniversityFields;
+      final needsUniversity = showsUniversityFields;
       // ما أُرسل فعلاً: تعديل يُكتب أثناء انتظار الرد يبقى «غير محفوظ» بعده.
       final sent = _currentValues();
       final result = await _repository.updateProfile(
@@ -472,8 +463,8 @@ class ProfileController extends GetxController with LatestLoadGuard {
           gender: selectedGender.value,
           cityId: selectedCityId.value,
           educationLevel: selectedEducationLevel.value,
-          universityId: requiresUniversityFields ? selectedUniversityId.value : null,
-          specializationId: requiresUniversityFields ? selectedSpecializationId.value : null,
+          universityId: showsUniversityFields ? selectedUniversityId.value : null,
+          specializationId: showsUniversityFields ? selectedSpecializationId.value : null,
           preferredCategories: selectedCategoryIds.isEmpty ? null : selectedCategoryIds.toList(),
           birthDate: birthDate.value == null ? null : EducationLevelUtils.formatApiDate(birthDate.value!),
           clearFields: _clearedAcademicFields(),

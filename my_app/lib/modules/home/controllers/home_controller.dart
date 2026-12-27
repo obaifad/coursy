@@ -26,6 +26,9 @@ class HomeController extends GetxController with LatestLoadGuard {
   final CourseRatingService _ratingService = Get.find();
 
   static const int _suggestedLimit = 10;
+
+  /// المقترحات المعروضة جاءت من الخادم لهذا الطالب، لا بقايا ما عُرض للزائر قبل الدخول.
+  bool _suggestedArePersonal = false;
   static const int _instructorsLimit = 12;
 
   final isLoading = true.obs;
@@ -155,6 +158,7 @@ class HomeController extends GetxController with LatestLoadGuard {
       final suggested = _courseRepository.cachedSuggestedCourses(limit: _suggestedLimit);
       if (suggested != null && suggested.isNotEmpty) {
         suggestedCourses.assignAll(suggested);
+        _suggestedArePersonal = true;
         _unenriched.add(suggestedCourses);
       }
     }
@@ -354,11 +358,13 @@ class HomeController extends GetxController with LatestLoadGuard {
       if (isLoggedIn) {
         final personalized = await _courseRepository.fetchSuggestedCourses(limit: _suggestedLimit);
         if (!shouldApply(session)) return;
+        // فارغة تعني لا دورات لمرحلة هذا الطالب: يختفي القسم. كان يُملأ بدورات عامة من مراحل أخرى.
         _setIfChanged(suggestedCourses, personalized);
-        if (personalized.isNotEmpty) return;
-      } else if (!force && _isFresh(suggestedCourses)) {
+        _suggestedArePersonal = true;
         return;
       }
+      _suggestedArePersonal = false;
+      if (!force && _isFresh(suggestedCourses)) return;
 
       final fallback = _buildSuggestedFallback();
       applyIfCurrent(session, () {
@@ -393,6 +399,10 @@ class HomeController extends GetxController with LatestLoadGuard {
   }
 
   void _applySuggestedFallbackIfEmpty() {
+    if (isLoggedIn) {
+      if (!_suggestedArePersonal) suggestedCourses.clear();
+      return;
+    }
     if (suggestedCourses.isNotEmpty) return;
     final fallback = _buildSuggestedFallback();
     if (fallback.isNotEmpty) {

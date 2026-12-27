@@ -1,44 +1,44 @@
 import 'package:get/get.dart';
 
+/// مرحلة الدراسة كما يخزّنها الخادم في `education_level` (وأي قيمة أخرى يرفضها بـ 422).
 abstract final class EducationLevelUtils {
-  static const bachelorAndAbove = {'Bachelor', 'Master', 'PhD'};
+  static const primary = 'primary';
+  static const preparatory = 'preparatory';
+  static const secondary = 'secondary';
+  static const university = 'university';
+  static const graduate = 'graduate';
 
-  static const canonicalLevels = ['High School', 'Diploma', 'Bachelor', 'Master', 'PhD'];
+  /// خيارات التسجيل وتعديل الملف الشخصي، من الأصغر إلى الأكبر.
+  static const levels = [primary, preparatory, secondary, university, graduate];
 
-  static bool requiresUniversityFields(String? level) {
-    return level != null && bachelorAndAbove.contains(normalize(level));
+  /// قيم النسخ السابقة (حتى 1.0.3)، وقد تبقى محفوظة على الجهاز، وما يقابلها كما حوّلها الخادم.
+  static const _legacy = {
+    'high school': secondary,
+    'diploma': university,
+    'bachelor': university,
+    'master': graduate,
+    'phd': graduate,
+  };
+
+  /// الجامعة والاختصاص يظهران لهاتين المرحلتين فقط، وهما اختياريان.
+  static bool showsUniversityFields(String? level) {
+    final value = normalize(level);
+    return value == university || value == graduate;
   }
 
-  /// يوحّد قيمة المستوى التعليمي القادمة من الـ API مع قيم الـ dropdown.
+  /// يوحّد القيمة القادمة من الـ API أو من النسخة المحلية. قيمة لا يعرفها التطبيق تبقى كما هي، فلا تضيع عند الحفظ.
   static String? normalize(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
     final value = raw.trim();
-    for (final level in canonicalLevels) {
-      if (level.toLowerCase() == value.toLowerCase()) return level;
-    }
-    final compact = value.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
-    for (final level in canonicalLevels) {
-      if (level.toLowerCase() == compact) return level;
-    }
-    return value;
+    final key = value.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ');
+    if (levels.contains(key)) return key;
+    return _legacy[key] ?? value;
   }
 
-  /// النص المترجم للمستوى التعليمي (مشترك بين التسجيل وتعديل الملف الشخصي).
+  /// النص المترجم للمرحلة (مشترك بين التسجيل وتعديل الملف الشخصي).
   static String label(String value) {
-    switch (value) {
-      case 'High School':
-        return 'edu_high_school'.tr;
-      case 'Diploma':
-        return 'edu_diploma'.tr;
-      case 'Bachelor':
-        return 'edu_bachelor'.tr;
-      case 'Master':
-        return 'edu_master'.tr;
-      case 'PhD':
-        return 'edu_phd'.tr;
-      default:
-        return value;
-    }
+    final level = normalize(value);
+    return levels.contains(level) ? 'edu_$level'.tr : value;
   }
 
   /// تاريخ الميلاد بصيغة الـ API: YYYY-MM-DD.

@@ -10,8 +10,7 @@ import 'package:my_app/modules/profile/views/profile_views.dart';
 import 'layout/fakes.dart';
 import 'layout/layout_harness.dart';
 
-/// المستوى التعليمي والجامعة والاختصاص في «المعلومات الأكاديمية» بلا «(اختياري)»: الجامعة والاختصاص
-/// إلزاميان حين يظهران أصلاً (التحقق يرفض الحفظ بدونهما).
+/// المستوى التعليمي والجامعة والاختصاص في «المعلومات الأكاديمية» بلا «(اختياري)»، كباقي حقول الصفحة.
 void main() {
   setUpAll(loadAuditFonts);
   tearDown(Get.reset);
@@ -33,7 +32,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(c.requiresUniversityFields, isTrue, reason: 'university and specialization are shown');
+      expect(c.showsUniversityFields, isTrue, reason: 'university and specialization are shown');
       for (final label in [level, university, specialization]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
@@ -44,21 +43,21 @@ void main() {
     });
   }
 
-  test('registration: the level is optional, university and specialization are not', () {
+  test('registration: the level, university and specialization are all optional', () {
     final ar = AppTranslations().keys['ar']!;
     final en = AppTranslations().keys['en']!;
     expect(ar['education_level_optional'], 'المستوى التعليمي (اختياري)');
     expect(ar['university_label'], 'الجامعة');
     expect(ar['specialization_label'], 'الاختصاص');
     expect(en['education_level_optional'], 'Education level (optional)');
-    for (final keys in [ar, en]) {
-      expect(keys.containsKey('university_optional'), isFalse);
-      expect(keys.containsKey('specialization_optional'), isFalse);
-    }
+    expect(ar['university_optional'], 'الجامعة (اختياري)');
+    expect(ar['specialization_optional'], 'الاختصاص (اختياري)');
+    expect(en['university_optional'], 'University (optional)');
+    expect(en['specialization_optional'], 'Specialization (optional)');
   });
 }
 
 bool _needsUniversity(ProfileController c, String level) {
   c.setEducationLevel(level);
-  return c.requiresUniversityFields;
+  return c.showsUniversityFields;
 }

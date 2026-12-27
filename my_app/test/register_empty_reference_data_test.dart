@@ -50,8 +50,8 @@ void main() {
   test('no universities to pick from: university fields do not block sign-up', () async {
     final controller = await _atLastStep();
     controller.cities.clear();
-    controller.setEducationLevel('Bachelor');
-    expect(controller.requiresUniversityFields, isTrue);
+    controller.setEducationLevel('university');
+    expect(controller.showsUniversityFields, isTrue);
     controller.universities.clear();
     controller.specializations.clear();
 

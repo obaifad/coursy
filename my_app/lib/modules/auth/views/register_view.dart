@@ -569,10 +569,10 @@ class _RegisterStepBody extends GetView<AuthController> {
               ),
             ),
             Obx(() {
-              if (!controller.requiresUniversityFields) return const SizedBox.shrink();
+              if (!controller.showsUniversityFields) return const SizedBox.shrink();
               final loadError = controller.referencesError.value;
               if (loadError != null && controller.universities.isEmpty) {
-                // الحقلان إجباريان: فشل تحميلهما يُعرض مع إعادة المحاولة بدل قائمتين لا تفتحان.
+                // فشل تحميلهما يُعرض مع إعادة المحاولة بدل قائمتين لا تفتحان.
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -610,7 +610,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                   else
                     AppSelectField<int>(
                       value: controller.selectedUniversityId.value,
-                      label: '${'university_label'.tr} *',
+                      label: 'university_optional'.tr,
                       hint: 'pick_university'.tr,
                       icon: Icons.account_balance_rounded,
                       errorText: controller.registerFieldErrors['university'],
@@ -636,7 +636,7 @@ class _RegisterStepBody extends GetView<AuthController> {
                   else
                     AppSelectField<int>(
                       value: controller.selectedSpecializationId.value,
-                      label: '${'specialization_label'.tr} *',
+                      label: 'specialization_optional'.tr,
                       hint: 'pick_specialization'.tr,
                       icon: Icons.workspace_premium_outlined,
                       errorText: controller.registerFieldErrors['specialization'],

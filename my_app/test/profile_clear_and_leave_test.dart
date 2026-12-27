@@ -11,6 +11,7 @@ import 'package:my_app/modules/auth/widgets/register_form_widgets.dart';
 import 'package:my_app/core/locale/plural.dart';
 import 'package:my_app/core/models/student_profile_payload.dart';
 import 'package:my_app/core/network/api_client.dart';
+import 'package:my_app/core/storage/academic_profile_cache.dart';
 import 'package:my_app/core/storage/token_storage.dart';
 import 'package:my_app/core/utils/app_toast.dart';
 import 'package:my_app/modules/profile/controllers/profile_controller.dart';
@@ -22,7 +23,7 @@ import 'layout/layout_harness.dart';
 /// خادم وهمي يطبّق PATCH كما يُنتظر منه: `null`/`[]` يمسح الحقل، والمحذوف يبقى كما هو.
 class _Server implements HttpClientAdapter {
   final Map<String, dynamic> profile = {
-    'education_level': 'Bachelor',
+    'education_level': 'university',
     'university_id': 1,
     'specialization_id': 1,
     'preferred_categories': [3, 5],
@@ -148,9 +149,10 @@ void main() {
 
     testWidgets('switching to a level without university fields clears university and specialization', (tester) async {
       await open(tester);
-      c.setEducationLevel('High School');
+      c.setEducationLevel('secondary');
       await run(tester, c.saveProfile);
       final body = server.patches.single;
+      expect(body['education_level'], 'secondary');
       expect(body.containsKey('university_id'), isTrue);
       expect(body['university_id'], isNull);
       expect(body['specialization_id'], isNull);
@@ -158,6 +160,44 @@ void main() {
       expect(c.selectedUniversityId.value, isNull);
       await run(tester, c.loadProfile);
       expect(c.selectedUniversityId.value, isNull);
+    });
+
+    for (final level in ['university', 'graduate', 'a_future_stage']) {
+      testWidgets('changing only the name keeps the university of a "$level" student', (tester) async {
+        await open(tester);
+        server.profile['education_level'] = level;
+        await run(tester, c.loadProfile);
+        expect(c.hasChanges.value, isFalse, reason: 'loading is not an edit');
+        c.firstNameController.text = 'عمر';
+        await run(tester, c.saveProfile);
+        expect(server.patches.single['education_level'], level);
+        expect(server.profile['university_id'], 1);
+        expect(server.profile['specialization_id'], 1);
+      });
+    }
+
+    testWidgets('trying a school stage and coming back restores the saved university', (tester) async {
+      await open(tester);
+      c.setEducationLevel('secondary');
+      expect(c.selectedUniversityId.value, isNull);
+      c.setEducationLevel('university');
+      expect(c.selectedUniversityId.value, 1);
+      expect(c.selectedSpecializationId.value, 1);
+      expect(c.hasChanges.value, isFalse);
+    });
+
+    testWidgets('a university student without a university can save', (tester) async {
+      await open(tester);
+      server.profile
+        ..remove('university_id')
+        ..remove('specialization_id');
+      await run(tester, () => tokens.saveAcademicCache(const AcademicProfileCache()));
+      await run(tester, c.loadProfile);
+      expect(c.selectedUniversityId.value, isNull);
+      c.firstNameController.text = 'عمر';
+      await run(tester, c.saveProfile);
+      expect(server.patches, hasLength(1));
+      expect(c.saveSucceeded.value, isTrue);
     });
 
     testWidgets('untouched academic fields are not cleared and keep their values', (tester) async {
