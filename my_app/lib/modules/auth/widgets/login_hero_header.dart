@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/assets/app_assets.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
+import '../../../widgets/design_system.dart';
 import 'login_page_metrics.dart';
 import 'study_book_illustration.dart';
 
@@ -15,7 +16,6 @@ class LoginHeroHeader extends StatelessWidget {
     required this.metrics,
     required this.title,
     required this.subtitle,
-    this.onBack,
     this.short = false,
   });
 
@@ -26,17 +26,14 @@ class LoginHeroHeader extends StatelessWidget {
   /// رأس أقصر لشاشة حقولها كثيرة (التسجيل).
   final bool short;
 
-  /// زر رجوع بجانب الشعار؛ null يخفيه (الشاشة أول شاشة في التطبيق).
-  final VoidCallback? onBack;
-
   static const double cardOverlap = 36;
 
-  /// لون أعلى الخلفية، ويستمر خلف شريط الحالة.
-  static const Color topColor = Color(0xFF352C9E);
+  /// لون أعلى الخلفية، ويستمر خلف شريط الحالة: بنفسجي الشعار، مثل رأس باقي الصفحات ([AppGradients.primary]).
+  static const Color topColor = AppColors.primary;
 
+  /// من الأعلى إلى الأسفل، فيلتحم بشريط الحالة فوقه بلا خط فاصل.
   static const LinearGradient gradient = LinearGradient(
-    colors: [topColor, AppColors.primaryStrong, Color(0xFF766CF8)],
-    stops: [0, 0.7, 1],
+    colors: [topColor, AppColors.primaryLight],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
@@ -57,7 +54,7 @@ class LoginHeroHeader extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: _LoginWelcomeCopy(metrics: metrics, title: title, subtitle: subtitle, onBack: onBack),
+                    child: _LoginWelcomeCopy(metrics: metrics, title: title, subtitle: subtitle),
                   ),
                   if (illustration > 0) ...[const SizedBox(width: 8), StudyBookIllustration(height: illustration)],
                 ],
@@ -122,12 +119,11 @@ class _LoginHeaderPainter extends CustomPainter {
 }
 
 class _LoginWelcomeCopy extends StatelessWidget {
-  const _LoginWelcomeCopy({required this.metrics, required this.title, required this.subtitle, required this.onBack});
+  const _LoginWelcomeCopy({required this.metrics, required this.title, required this.subtitle});
 
   final LoginPageMetrics metrics;
   final String title;
   final String subtitle;
-  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -135,25 +131,8 @@ class _LoginWelcomeCopy extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            if (onBack != null) ...[
-              IconButton(
-                onPressed: onBack,
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                icon: const Icon(Icons.arrow_back_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.textPrimary,
-                  minimumSize: const Size(44, 44),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            const Flexible(child: _WhiteLogo(height: 28)),
-          ],
-        ),
-        SizedBox(height: onBack == null ? 10 : 4),
+        const _WhiteLogo(height: 28),
+        const SizedBox(height: 10),
         Text(
           title,
           style: AppFonts.tajawal(
@@ -169,7 +148,7 @@ class _LoginWelcomeCopy extends StatelessWidget {
           style: AppFonts.tajawal(
             fontSize: metrics.welcomeSubtitleSize,
             fontWeight: FontWeight.w500,
-            color: AppColors.surfaceVariant,
+            color: Colors.white,
             height: 1.4,
           ),
         ),

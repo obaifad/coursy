@@ -76,7 +76,7 @@ void main() {
 
       final info = find.byType(TabBarView);
       expect(find.text('about_institute'.tr), findsOneWidget);
-      expect(find.descendant(of: info, matching: find.byType(CourseRowCard)), findsNothing);
+      expect(find.descendant(of: info, matching: find.byType(CourseListCard)), findsNothing);
       expect(find.descendant(of: info, matching: find.byType(AppSectionHeader)), findsNothing);
       expect(find.descendant(of: info, matching: find.text('show_all'.tr)), findsNothing);
 
@@ -90,7 +90,7 @@ void main() {
       FakeApi.failing.add('fetchInstituteCourses');
       await open(tester);
       final info = find.byType(TabBarView);
-      expect(find.descendant(of: info, matching: find.byType(CourseRowCard)), findsNothing);
+      expect(find.descendant(of: info, matching: find.byType(CourseListCard)), findsNothing);
       expect(find.descendant(of: info, matching: find.byType(AppSectionHeader)), findsNothing);
     });
   });

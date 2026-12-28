@@ -139,15 +139,15 @@ void main() {
 
   testWidgets('the back button asks before logging out', (tester) async {
     await open(tester);
-    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('إلغاء'));
+    await tester.tap(find.text('البقاء'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(loggedOut, 0);
 
-    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.widgetWithText(TextButton, 'تسجيل الخروج'));
+    await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الخروج'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(loggedOut, 1);
     await close(tester);

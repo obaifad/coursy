@@ -10,7 +10,7 @@ import 'layout/fakes.dart';
 import 'layout/layout_harness.dart';
 
 /// تفاصيل الدورة: اسم المعهد مرة واحدة (بطاقة المعهد)، جلسة اليوم الواحد بتاريخ واحد،
-/// الوقت فقط إن تطابق في كل الجلسات، ولا خانات فارغة/سلبية في «معلومات سريعة».
+/// الوقت فقط إن تطابق في كل الجلسات، ولا خانات فارغة/سلبية في «تفاصيل الدورة».
 void main() {
   setUpAll(loadAuditFonts);
   tearDown(Get.reset);
@@ -55,7 +55,10 @@ void main() {
 
   Future<void> openSchedule(WidgetTester tester) async {
     await tester.tap(find.text('tab_schedule'.tr));
-    await tester.pump(const Duration(milliseconds: 500));
+    // حتى تنتهي حركة التبويب ولا يبقى من «نظرة عامة» شيء.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
   }
 
   test('isSingleDay', () {
@@ -88,9 +91,9 @@ void main() {
     await open(tester, course());
     await openSchedule(tester);
     expect(find.text('course_session_date'.tr), findsOneWidget);
-    expect(find.text('course_start_date'.tr), findsNothing);
+    expect(find.text('course_starts_on'.tr), findsNothing);
     expect(find.text('course_end_date'.tr), findsNothing);
-    expect(find.text('24 كانون الأول 2026'), findsOneWidget);
+    expect(find.text('الخميس 24 كانون الأول 2026'), findsOneWidget);
     // التاريخ ظاهر: لا «لا يوجد جدول بعد».
     expect(find.text('no_schedule_yet'.tr), findsNothing);
   });

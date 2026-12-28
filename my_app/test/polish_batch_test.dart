@@ -28,41 +28,6 @@ void main() {
     handle.dispose();
   });
 
-  group('row card status bar', () {
-    Widget card({Color? accent}) => host(
-      SizedBox(
-        width: 360,
-        child: AppRowCard(
-          accentColor: accent,
-          leading: const ColoredBox(color: Colors.grey),
-          title: const AppRowTitle('دورة'),
-        ),
-      ),
-    );
-
-    testWidgets('draws a thin bar in the given colour on the start edge', (tester) async {
-      await tester.pumpWidget(card(accent: Colors.green));
-      final bar = find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).color == Colors.green,
-      );
-      expect(bar, findsOneWidget);
-      expect(tester.getSize(bar).width, 4);
-      // حافة البداية في العربية = اليمين.
-      expect(tester.getRect(bar).right, closeTo(tester.getRect(find.byType(AppRowCard)).right, 1));
-    });
-
-    testWidgets('no accent colour, no bar (favorites and search rows are unchanged)', (tester) async {
-      await tester.pumpWidget(card());
-      expect(tester.getSize(find.byType(AppRowCard)).width, 360);
-      final bars = find.byWidgetPredicate(
-        (w) =>
-            w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).color == Colors.green,
-      );
-      expect(bars, findsNothing);
-    });
-  });
-
   testWidgets('"starts in N days" uses the right Arabic plural forms', (tester) async {
     await tester.pumpWidget(host(const SizedBox()));
     expect(pluralTr('card_starts_in', 1), 'يبدأ بعد يوم واحد');

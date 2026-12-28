@@ -4,15 +4,17 @@ import 'package:get/get.dart';
 import '../../../core/locale/plural.dart';
 
 import '../../../theme/app_fonts.dart';
-import '../../../core/config/api_config.dart';
 import '../../../core/locale/locale_rebuild.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/models/json_helpers.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../../core/utils/course_subject.dart';
 import '../../../modules/auth/widgets/register_form_widgets.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
+import '../../../widgets/app_dialog.dart';
+import '../../../widgets/course_thumb.dart';
 import '../../../widgets/skeleton_switch.dart';
 import '../../../widgets/app_skeletons.dart';
 import '../../../widgets/app_widgets.dart';
@@ -118,8 +120,8 @@ class _MyCoursesShellState extends State<_MyCoursesShell> with SingleTickerProvi
               loading: controller.isLoading.value,
               skeleton: AppNestedTabScrollView(
                 slivers: [
-                  AppSliverRowListSkeleton(
-                    itemCount: 4,
+                  AppSliverCourseListSkeleton(
+                    itemCount: 3,
                     padding: AppLayout.scrollPadding(context, rootTab: true, top: 8),
                   ),
                 ],
@@ -233,39 +235,123 @@ class _EnrollmentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final course = enrollment.course;
     final theme = _EnrollmentStatusTheme.fromStatus(enrollment.status);
-    final meta = _EnrollmentMeta.from(enrollment);
+    final title = enrollment.courseTitle ?? course?.title ?? 'course_details'.tr;
+    final waiting = enrollment.status.toLowerCase() == 'pending';
+    final start = _startLabel(enrollment);
+    final payment = _paymentLabel(enrollment);
 
-    final institute = course?.institute.trim() ?? '';
-
-    // بطاقة صفّية: الصورة، العنوان وشارة الحالة، المعهد، سطر البيانات؛ وتحتها أزرار الحجز إن وُجد إجراء.
+    // نفس بطاقة الدورة: لوحة المادة، والحالة فوق العنوان (كانت بجانبه فتقصّه)، ثم المعهد والموعد والدفع.
     // الضغط على البطاقة يفتح التفاصيل، فلا زر «عرض التفاصيل» منفصل. Obx: توفّر الدفع يتغيّر بعد الجلب.
     return Obx(() {
       controller.paymentAvailable.length;
       final canPay = controller.showPayButton(enrollment);
       final canCancel = enrollment.canCancel;
-      return AppRowCard(
-        accentColor: theme.foregroundColor,
+      return CourseTileFrame(
+        minHeight: 0,
         onTap: () => _openCourseDetails(enrollment),
-        leading: _CourseThumb(imagePath: course?.imageUrl),
-        title: AppRowTitle(enrollment.courseTitle ?? course?.title ?? 'course_details'.tr),
-        trailing: _StatusBadge(theme: theme, label: enrollment.statusLabel),
-        subtitle: institute.isEmpty ? null : AppRowMeta(icon: Icons.apartment_rounded, text: institute),
-        footer: meta.isNotEmpty
-            ? AppRowMetaLine(
-                items: [for (final m in meta.rows.take(2)) AppRowMeta(icon: m.icon, text: m.label)],
-              )
-            : null,
+        tile: CourseSubjectTile(
+          subject: course == null ? courseSubjectOf(titleAr: title) : courseSubject(course),
+          category: course?.categoryName,
+        ),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _StatusBadge(theme: theme, label: waiting ? 'booking_waiting_institute'.tr : enrollment.statusLabel),
+            const SizedBox(height: 6),
+            BidiText(
+              title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.tajawal(
+                fontSize: AppTextSize.md,
+                fontWeight: FontWeight.w800,
+                height: 1.35,
+                color: CourseListCard.ink,
+              ),
+            ),
+            if (course != null && course.institute.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              CourseInstituteLine(course: course),
+            ],
+            if (start != null || payment != null) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Divider(height: 1, thickness: 1, color: CourseListCard.divider),
+              ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  if (start != null) CourseCardMeta(icon: start.icon, text: start.text),
+                  if (payment != null)
+                    CourseCardMeta(
+                      icon: Icons.payments_outlined,
+                      text: payment.text,
+                      iconColor: payment.color,
+                      textColor: payment.color,
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
         below: (canPay || canCancel)
             ? _BookingActions(
                 enrollment: enrollment,
                 controller: controller,
                 canPay: canPay,
                 canCancel: canCancel,
-                onCancel: () => _confirmCancel(context, enrollment),
+                onCancel: () => _confirmCancel(enrollment),
               )
             : null,
       );
     });
+  }
+
+  /// موعد البدء يظهر دائماً (كان يختفي حين يُعرض الدفع)، وبلا موعد أول وقت في الجدول.
+  /// «يبدأ بعد 5 أيام» لما يقترب من الحجوزات الفاعلة (حتى 30 يوماً)، وإلا التاريخ كاملاً.
+  static ({IconData icon, String text})? _startLabel(EnrollmentModel enrollment) {
+    final course = enrollment.course;
+    final start = JsonHelpers.tryParseDateOnly(course?.startDate);
+    if (start == null) {
+      final schedule = course?.schedules.firstOrNull;
+      if (schedule == null) return null;
+      return (
+        icon: Icons.schedule_rounded,
+        text: '${JsonHelpers.weekdayLabel(schedule.dayOfWeek)} · ${schedule.startTime}',
+      );
+    }
+    final date = JsonHelpers.formatFullDate(course!.startDate);
+    final now = DateTime.now();
+    // بتوقيت UTC: يوم تغيير الساعة (23 أو 25 ساعة) كان ينقص العدد يوماً.
+    final days = DateTime.utc(
+      start.year,
+      start.month,
+      start.day,
+    ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+    final over = const {'completed', 'cancelled', 'rejected'}.contains(enrollment.status.toLowerCase());
+    final text = over
+        ? date
+        : switch (days) {
+            < 0 => 'card_started'.trParams({'date': date}),
+            0 => 'card_starts_today'.tr,
+            1 => 'card_starts_tomorrow'.tr,
+            <= 30 => pluralTr('card_starts_in', days),
+            _ => 'booking_starts'.trParams({'date': date}),
+          };
+    return (icon: Icons.calendar_today_rounded, text: text);
+  }
+
+  /// الدورات التي تُدفع حضورياً في المعهد: «غير مدفوع» تقلق الطالب بلا داعٍ، فلا تظهر إلا إن وُجد دفع.
+  static ({String text, Color color})? _paymentLabel(EnrollmentModel e) {
+    final status = e.paymentStatus.toLowerCase();
+    if (status.isEmpty) return null;
+    if (e.course?.requiresAdvancePayment != true && status != 'paid' && status != 'partial') return null;
+    return (
+      text: JsonHelpers.paymentStatusLabel(status),
+      color: status == 'paid' ? AppColors.successText : AppColors.warningText,
+    );
   }
 
   void _openCourseDetails(EnrollmentModel enrollment) {
@@ -277,44 +363,20 @@ class _EnrollmentCard extends StatelessWidget {
     }
   }
 
-  Future<void> _confirmCancel(BuildContext context, EnrollmentModel enrollment) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        title: Text('cancel_booking'.tr, style: AppFonts.tajawal(fontWeight: FontWeight.w800)),
-        content: Text('cancel_booking_confirm'.tr),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('cancel'.tr)),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 46)),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('confirm'.tr),
-          ),
-        ],
-      ),
+  Future<void> _confirmCancel(EnrollmentModel enrollment) async {
+    final course = enrollment.course;
+    final confirmed = await AppDialog.confirm(
+      icon: Icons.event_busy_rounded,
+      tone: AppDialogTone.danger,
+      title: 'cancel_booking_title'.tr,
+      message: 'cancel_booking_confirm'.tr,
+      detail: course == null ? null : CourseDialogDetail(course: course),
+      confirmLabel: 'cancel_booking'.tr,
+      cancelLabel: 'dialog_back'.tr,
     );
-    if (confirmed == true) {
+    if (confirmed) {
       await controller.cancelEnrollment(enrollment);
     }
-  }
-}
-
-class _CourseThumb extends StatelessWidget {
-  const _CourseThumb({this.imagePath});
-
-  final String? imagePath;
-
-  @override
-  Widget build(BuildContext context) {
-    // المقاس والزوايا من AppRowCard.
-    final url = ApiConfig.resolveMediaUrl(imagePath);
-    return url != null
-        ? AppNetworkImage(url: url, fit: BoxFit.cover, ignorePointer: true)
-        : const DecoratedBox(
-            decoration: BoxDecoration(gradient: AppGradients.cardPlaceholder),
-            child: Center(child: Icon(Icons.school_rounded, color: Colors.white, size: 32)),
-          );
   }
 }
 
@@ -327,23 +389,22 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.backgroundColor,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: theme.foregroundColor.withValues(alpha: 0.2)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: theme.backgroundColor, borderRadius: BorderRadius.circular(AppRadius.xs)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(theme.icon, size: 14, color: theme.foregroundColor),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: AppFonts.tajawal(
-              fontSize: AppTextSize.xs,
-              fontWeight: FontWeight.w700,
-              color: theme.foregroundColor,
+          Flexible(
+            child: Text(
+              label,
+              style: AppFonts.tajawal(
+                fontSize: AppTextSize.xs,
+                fontWeight: FontWeight.w800,
+                height: 1.3,
+                color: theme.foregroundColor,
+              ),
             ),
           ),
         ],
@@ -352,62 +413,8 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-class _MetaRow {
-  const _MetaRow({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-}
-
-class _EnrollmentMeta {
-  const _EnrollmentMeta(this.rows);
-
-  /// الدورات التي تُدفع حضورياً في المعهد: «غير مدفوع» تقلق الطالب بلا داعٍ، فلا تظهر إلا إن وُجد دفع.
-  static bool _showsPaymentStatus(EnrollmentModel e) {
-    final status = e.paymentStatus.toLowerCase();
-    if (status.isEmpty) return false;
-    return e.course?.requiresAdvancePayment == true || status == 'paid' || status == 'partial';
-  }
-
-  /// سطر البطاقة الصفّية بتسميات قصيرة: أهم معلومة (الدفع، ثم موعد البدء، ثم الجدول) ورقم الحجز.
-  final List<_MetaRow> rows;
-
-  bool get isNotEmpty => rows.isNotEmpty;
-
-  /// «يبدأ اليوم / غداً / بعد 5 أيام» للحجوزات الفاعلة التي يقترب موعدها (حتى 30 يوماً)، وإلا التاريخ.
-  /// المنتهية والملغاة تعرض التاريخ دائماً.
-  static String _startLabel(EnrollmentModel enrollment, String startDate) {
-    final fallback = JsonHelpers.formatDisplayDate(startDate);
-    final status = enrollment.status.toLowerCase();
-    if (status == 'completed' || status == 'cancelled' || status == 'rejected') return fallback;
-    final start = JsonHelpers.tryParseDateOnly(startDate);
-    if (start == null) return fallback;
-    final now = DateTime.now();
-    final days = DateTime(start.year, start.month, start.day).difference(DateTime(now.year, now.month, now.day)).inDays;
-    if (days < 0 || days > 30) return fallback;
-    if (days == 0) return 'card_starts_today'.tr;
-    if (days == 1) return 'card_starts_tomorrow'.tr;
-    return pluralTr('card_starts_in', days);
-  }
-
-  factory _EnrollmentMeta.from(EnrollmentModel enrollment) {
-    final course = enrollment.course;
-    final rows = <_MetaRow>[
-      if (_showsPaymentStatus(enrollment))
-        _MetaRow(icon: Icons.payments_outlined, label: JsonHelpers.paymentStatusLabel(enrollment.paymentStatus))
-      else if (course?.startDate != null)
-        _MetaRow(icon: Icons.event_rounded, label: _startLabel(enrollment, course!.startDate!))
-      else if (course != null && course.schedules.isNotEmpty)
-        _MetaRow(
-          icon: Icons.schedule_rounded,
-          label: '${JsonHelpers.weekdayLabel(course.schedules.first.dayOfWeek)} · ${course.schedules.first.startTime}',
-        ),
-    ];
-    return _EnrollmentMeta(rows);
-  }
-}
-
 /// أزرار بطاقة الحجز: فقط ما يمكن فعله فعلاً. «ادفع الآن» (إن توفّر الدفع) ممتلئ بالبنفسجي، و«إلغاء الحجز»
-/// (للمعلّق فقط) بحد أحمر خفيف: مع الدفع يصغر إلى أيقونة بجانبه، وبمفرده يأخذ العرض بنصّه.
+/// (للمعلّق فقط): مع الدفع يصغر إلى أيقونة بجانبه، وبمفرده سطر أحمر بعرض البطاقة.
 class _BookingActions extends StatelessWidget {
   const _BookingActions({
     required this.enrollment,
@@ -426,15 +433,6 @@ class _BookingActions extends StatelessWidget {
   /// ارتفاع الأزرار المرئي؛ مساحة اللمس 48 (tapTargetSize.padded). كان SizedBox(44) يحصر اللمس في 44.
   static const double _height = 44;
 
-  ButtonStyle _outlined(Color color) => OutlinedButton.styleFrom(
-    foregroundColor: color,
-    side: BorderSide(color: color.withValues(alpha: 0.4)),
-    minimumSize: const Size(0, _height),
-    tapTargetSize: MaterialTapTargetSize.padded,
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
-  );
-
   @override
   Widget build(BuildContext context) {
     final label = AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: AppTextSize.sm);
@@ -444,10 +442,29 @@ class _BookingActions extends StatelessWidget {
       child: Text(text, style: label, maxLines: 1),
     );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        if (canPay)
+    if (!canPay) {
+      return Obx(() {
+        controller.cancellingIds.length;
+        final cancelling = controller.cancellingIds.contains(enrollment.id);
+        return SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: cancelling ? null : onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.danger,
+              minimumSize: const Size.fromHeight(48),
+              shape: const RoundedRectangleBorder(),
+            ),
+            child: cancelling ? const AppInlineLoader() : fitted('cancel_booking'.tr),
+          ),
+        );
+      });
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
           Expanded(
             child: ElevatedButton.icon(
               onPressed: () => Get.toNamed(AppRoutes.payment, arguments: enrollment),
@@ -464,35 +481,30 @@ class _BookingActions extends StatelessWidget {
               label: fitted('payment_pay_now'.tr),
             ),
           ),
-        if (canPay && canCancel) const SizedBox(width: 8),
-        if (canCancel)
-          Obx(() {
-            controller.cancellingIds.length;
-            final cancelling = controller.cancellingIds.contains(enrollment.id);
-            final loader = cancelling ? const AppInlineLoader() : null;
-            if (canPay) {
+          if (canCancel) ...[
+            const SizedBox(width: 8),
+            Obx(() {
+              controller.cancellingIds.length;
+              final cancelling = controller.cancellingIds.contains(enrollment.id);
               return Tooltip(
                 message: 'cancel_booking'.tr,
                 child: OutlinedButton(
                   onPressed: cancelling ? null : onCancel,
-                  style: _outlined(AppColors.danger).copyWith(
-                    minimumSize: const WidgetStatePropertyAll(Size(_height, _height)),
-                    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: BorderSide(color: AppColors.danger.withValues(alpha: 0.4)),
+                    minimumSize: const Size(_height, _height),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
                   ),
-                  child: loader ?? const Icon(Icons.close_rounded, size: 20),
+                  child: cancelling ? const AppInlineLoader() : const Icon(Icons.close_rounded, size: 20),
                 ),
               );
-            }
-            return Expanded(
-              child: OutlinedButton.icon(
-                onPressed: cancelling ? null : onCancel,
-                style: _outlined(AppColors.danger),
-                icon: loader ?? const Icon(Icons.close_rounded, size: 18),
-                label: fitted('cancel_booking'.tr),
-              ),
-            );
-          }),
-      ],
+            }),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -506,25 +518,25 @@ class _EnrollmentStatusTheme {
 
   static const pending = _EnrollmentStatusTheme(
     backgroundColor: AppColors.warningFill,
-    foregroundColor: AppColors.warning,
+    foregroundColor: AppColors.warningText,
     icon: Icons.hourglass_top_rounded,
   );
 
   static const confirmed = _EnrollmentStatusTheme(
     backgroundColor: AppColors.successFill,
-    foregroundColor: AppColors.successStrong,
+    foregroundColor: AppColors.successText,
     icon: Icons.check_circle_outline_rounded,
   );
 
   static const completed = _EnrollmentStatusTheme(
     backgroundColor: AppColors.infoSoft,
-    foregroundColor: AppColors.info,
+    foregroundColor: AppColors.infoText,
     icon: Icons.school_outlined,
   );
 
   static const cancelled = _EnrollmentStatusTheme(
     backgroundColor: AppColors.dangerSoft,
-    foregroundColor: AppColors.danger,
+    foregroundColor: AppColors.dangerText,
     icon: Icons.cancel_outlined,
   );
 

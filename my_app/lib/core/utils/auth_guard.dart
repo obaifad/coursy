@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../routes/app_routes.dart';
+import '../../widgets/app_dialog.dart';
 import '../storage/token_storage.dart';
 
 /// يتحقق من تسجيل الدخول قبل إجراءات تتطلب حساباً.
@@ -12,21 +13,14 @@ class AuthGuard {
   /// ثانية. افتراضياً false: الحجز والتقييم يبقيان كما هما (لا يُنفَّذان تلقائياً بعد الدخول).
   static Future<bool> requireLogin({String? message, bool resumeAfterLogin = false}) async {
     if (isLoggedIn) return true;
-    final result = await Get.dialog<bool>(
-      AlertDialog(
-        title: Text('login_required_title'.tr),
-        content: Text(message ?? 'login_required_default'.tr),
-        actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: Text('cancel'.tr)),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 46)),
-            onPressed: () => Get.back(result: true),
-            child: Text('login'.tr),
-          ),
-        ],
-      ),
+    final login = await AppDialog.confirm(
+      icon: Icons.lock_open_rounded,
+      title: 'login_required_title'.tr,
+      message: message ?? 'login_required_default'.tr,
+      confirmLabel: 'login'.tr,
+      cancelLabel: 'later'.tr,
     );
-    if (result == true) {
+    if (login) {
       await Get.toNamed(AppRoutes.login);
       if (resumeAfterLogin) return isLoggedIn;
     }

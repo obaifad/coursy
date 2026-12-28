@@ -9,8 +9,8 @@ import 'package:my_app/modules/courses/views/course_details_view.dart';
 import 'layout/fakes.dart';
 import 'layout/layout_harness.dart';
 
-/// تفاصيل الدورة: عدد الطلاب في بطاقة السعة وحدها، «هجين» مرة واحدة، وبطاقة المعلومات ثلاثة عناصر
-/// (المستوى، النمط، الشهادة).
+/// تفاصيل الدورة: عدد الطلاب في بطاقة السعة وحدها، «هجين» مرة واحدة، وبطاقة «تفاصيل الدورة» تعرض
+/// ما نعرفه فقط، كل معلومة باسمها.
 void main() {
   setUpAll(loadAuditFonts);
   tearDown(Get.reset);
@@ -62,19 +62,20 @@ void main() {
 
   testWidgets('the study mode appears in the header line and once in the info card', (tester) async {
     await open(tester, course());
-    // الصف تحت العنوان (تاريخ · وقت · نمط) + بطاقة «معلومات سريعة» — لا أكثر.
+    // الصف تحت العنوان (تاريخ · وقت · نمط) + بطاقة «تفاصيل الدورة» — لا أكثر.
     expect(find.text('study_hybrid'.tr), findsNWidgets(2));
   });
 
-  testWidgets('the info card has exactly three tiles: level, mode, certificate', (tester) async {
+  testWidgets('the info card names each fact: start, hours, mode, level, certificate', (tester) async {
     final c = course();
     await open(tester, c);
     expect(find.text(c.level), findsOneWidget);
     expect(find.text('study_hybrid'.tr), findsNWidgets(2), reason: 'card + header line');
     expect(find.text('course_certificate_yes'.tr), findsOneWidget, reason: 'only in the card, not also as a badge');
-    expect(find.byIcon(Icons.bar_chart_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.laptop_mac_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
+    for (final label in ['course_hours_label', 'course_mode_label', 'course_level_label', 'course_certificate_label']) {
+      expect(find.text(label.tr), findsOneWidget, reason: label);
+    }
+    expect(find.text('course_language_short'.tr), findsNothing, reason: 'unknown: not shown');
   });
 
   testWidgets('no certificate: no «no certificate» tile', (tester) async {
@@ -84,15 +85,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('no study mode: two tiles, no gap or overflow', (tester) async {
+  testWidgets('no study mode: no tile for it, no overflow', (tester) async {
     await open(tester, course(studyType: null));
     expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.laptop_mac_rounded), findsNothing);
+    expect(find.text('course_mode_label'.tr), findsNothing);
     expect(find.byIcon(Icons.bar_chart_rounded), findsOneWidget);
   });
 
   for (final locale in ['ar', 'en']) {
-    testWidgets('three tiles fit at text scale 1.3 ($locale)', (tester) async {
+    testWidgets('the tiles fit at text scale 1.3 ($locale)', (tester) async {
       await open(tester, course(), locale: locale, scale: 1.3);
       expect(tester.takeException(), isNull);
     });
@@ -102,7 +103,10 @@ void main() {
     Future<void> openSchedule(WidgetTester tester, CourseModel c) async {
       await open(tester, c);
       await tester.tap(find.text('tab_schedule'.tr));
-      await tester.pump(const Duration(milliseconds: 500));
+      // حتى تنتهي حركة التبويب: بعدها لا يبقى من «نظرة عامة» شيء في الشجرة.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
     }
 
     CourseModel withHours({int? hours = 8, int? sessions = 12}) => CourseModel.fromJson({
@@ -120,7 +124,7 @@ void main() {
       'current_students': 28,
     });
 
-    testWidgets('the timeline card shows the hours and sessions; the info card does not', (tester) async {
+    testWidgets('the timeline card shows the hours and sessions', (tester) async {
       await openSchedule(tester, withHours());
       expect(find.text(pluralTr('hours_unit', 8)), findsOneWidget);
       expect(find.text(pluralTr('sessions_unit', 12)), findsOneWidget);

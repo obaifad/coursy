@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -10,7 +11,9 @@ import '../../../core/models/app_models.dart';
 import '../../../core/models/json_helpers.dart';
 import '../../../core/utils/course_registration_guard.dart';
 import '../../../core/utils/external_launcher.dart';
+import '../../../core/utils/instructor_subject.dart';
 import '../../../core/utils/language_label.dart';
+import '../../../core/utils/session_length.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../widgets/app_skeletons.dart';
@@ -22,12 +25,14 @@ import '../../../widgets/design_system.dart';
 import '../../../widgets/registration_closed_dialog.dart';
 import '../../../widgets/review_card.dart';
 import '../../../widgets/review_report.dart';
+import '../../../widgets/review_widgets.dart';
 import '../controllers/course_details_controller.dart';
 import '../../../core/locale/plural.dart';
 import '../../../theme/app_motion.dart';
 
 import '../../../theme/app_fonts.dart';
 import '../../../widgets/clipped_text.dart';
+import '../../../widgets/contact_icons.dart';
 part 'course_details/header_widgets.dart';
 part 'course_details/info_tabs.dart';
 part 'course_details/reviews_tab.dart';
@@ -80,8 +85,12 @@ class _CourseDetailsShell extends StatefulWidget {
 class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late final ScrollController _scrollController;
+  final GlobalKey _sheetKey = GlobalKey();
   int _lastTabIndex = 0;
   bool _showTitleInBar = false;
+
+  /// موضع يجب أن يبقى بلوغه ممكناً بعد فتح تبويب أقصر (الغلاف مطويّ والتبويبات في مكانها)؛ null = لا شيء.
+  double? _heldOffset;
 
   CourseModel get item => widget.item;
   CourseDetailsController get controller => widget.detailsController;
@@ -107,10 +116,18 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     // العنوان في الورقة البيضاء تحت الصورة: يظهر في الشريط بعد أن يُطوى الغلاف ويمرّ العنوان تحته.
-    final threshold = _CourseHero.expandedHeight(context) - kToolbarHeight + _CourseHero.titleBottom;
-    final show = _scrollController.offset > threshold;
-    if (show != _showTitleInBar) setState(() => _showTitleInBar = show);
+    final offset = _scrollController.offset;
+    final show = offset > _CourseHero.collapseExtent(context) + math.min(_CourseHero.titleBottom, _sheetHeight - 4);
+    // عاد إلى الأعلى: لا حاجة للمسافة المضافة أسفل التبويب القصير.
+    final release = _heldOffset != null && offset <= 0.5;
+    if (show == _showTitleInBar && !release) return;
+    setState(() {
+      _showTitleInBar = show;
+      if (release) _heldOffset = null;
+    });
   }
+
+  double get _sheetHeight => _sheetKey.currentContext?.size?.height ?? _CourseHero.titleBottom;
 
   /// سحب أفقي للتنقل بين التبويبات (يراعي اتجاه RTL: السحب لليمين = التبويب التالي).
   void _onHorizontalSwipe(DragEndDetails details) {
@@ -122,27 +139,20 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
     if (target != _tabController.index) _tabController.animateTo(target);
   }
 
+  /// التبويب الجديد يبدأ من أوله والتبويبات ملتصقة تحت الشريط. كان الموضع يُقصّ إلى طول التبويب الأقصر،
+  /// فيبقى الشريط فارغاً والعنوان نصف ظاهر تحته.
+  ///
+  /// يُستدعى فور تغيّر الرقم (قبل بناء المحتوى الجديد)، والموضع ما زال موضع التبويب السابق.
   void _handleTabSelection() {
-    if (_tabController.indexIsChanging) return;
     if (_tabController.index == _lastTabIndex) return;
     _lastTabIndex = _tabController.index;
-    _resetNestedScroll();
-  }
-
-  void _resetNestedScroll() {
-    void clampAfterBuild([int attempt = 0]) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_scrollController.hasClients) return;
-        final position = _scrollController.position;
-        final clamped = position.pixels.clamp(position.minScrollExtent, position.maxScrollExtent);
-        if ((position.pixels - clamped).abs() > 0.5) {
-          position.jumpTo(clamped);
-          if (attempt < 2) clampAfterBuild(attempt + 1);
-        }
-      });
-    }
-
-    clampAfterBuild();
+    if (!_scrollController.hasClients) return;
+    final collapse = _CourseHero.collapseExtent(context);
+    final offset = _scrollController.offset;
+    // الغلاف ظاهر: يبقى كما هو.
+    final held = offset < collapse - 0.5 ? null : math.min(offset, collapse + _sheetHeight);
+    if (held != _heldOffset) setState(() => _heldOffset = held);
+    if (held != null && offset > held) _scrollController.jumpTo(held);
   }
 
   Future<void> _openBooking() async {
@@ -171,7 +181,7 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
             // أسفل الشريط المثبّت لا خلفه.
             edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
             onRefresh: controller.refreshDetails,
-            // تبويب أقصر يعيد الصفحة إلى أعلاها أثناء التخطيط بلا إشعار تمرير: كان العنوان يبقى فوق الغلاف.
+            // محتوى أقصر بعد التحديث يعيد الصفحة إلى أعلاها بلا إشعار تمرير: كان العنوان يبقى فوق الغلاف.
             child: NotificationListener<ScrollMetricsNotification>(
               onNotification: (n) {
                 if (n.depth == 0) _onScroll();
@@ -184,7 +194,9 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
                   physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
                   slivers: [
                     _buildCourseHeroSliver(context: context, item: item, showTitleInBar: _showTitleInBar),
-                    SliverToBoxAdapter(child: _CourseHeaderSheet(item: item)),
+                    SliverToBoxAdapter(
+                      child: _CourseHeaderSheet(key: _sheetKey, item: item),
+                    ),
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: _CourseTabBarHeaderDelegate(tabController: _tabController),
@@ -215,8 +227,8 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
                                   child: switch (_tabController.index) {
                                     0 => _OverviewTab(item: item),
                                     1 => _ScheduleTab(item: item, controller: controller),
-                                    2 => _InstructorTab(item: item),
-                                    _ => _ReviewsTab(item: item, controller: controller),
+                                    2 => _InstructorTab(item: item, controller: controller),
+                                    _ => _ReviewsTab(controller: controller),
                                   },
                                 ),
                               ),
@@ -226,7 +238,7 @@ class _CourseDetailsShellState extends State<_CourseDetailsShell> with SingleTic
                       ),
                     ),
                     // محتوى أطول من الشاشة بقليل (نظرة عامة قصيرة): كان الغلاف يتوقف نصف مطويّ والعنوان مقطوعاً.
-                    AppCollapseRunway(collapseExtent: _CourseHero.collapseExtent(context)),
+                    AppCollapseRunway(collapseExtent: _CourseHero.collapseExtent(context), heldOffset: _heldOffset),
                   ],
                 ),
               ),
@@ -284,7 +296,7 @@ SliverAppBar _buildCourseHeroSliver({
     systemOverlayStyle: HeroAppBarStyle.overlay(true),
     // زر الرجوع دائرة بيضاء مثل زر المفضلة؛ السهم يتبع اتجاه اللغة (→ بالعربية).
     automaticallyImplyLeading: false,
-    leading: Navigator.of(context).canPop() ? const _HeroBackButton() : null,
+    leading: Navigator.of(context).canPop() ? const Center(child: AppBackButton()) : null,
     title: AnimatedOpacity(
       opacity: showTitleInBar ? 1 : 0,
       duration: AppMotion.fast,

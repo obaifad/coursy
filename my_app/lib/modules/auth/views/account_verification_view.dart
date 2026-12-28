@@ -51,7 +51,7 @@ class AccountVerificationView extends GetView<AccountVerificationController> {
                   showChangeEmailSheet(context, initialEmail: '', title: 'add_email'.tr, onSubmit: controller.addEmail),
             )
           : null,
-      secondary: VerificationLink('logout'.tr, () => confirmVerificationLogout(context, controller.logout)),
+      secondary: VerificationLink('logout'.tr, () => confirmVerificationLogout(controller.logout)),
     );
   }
 }

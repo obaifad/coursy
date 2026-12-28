@@ -13,16 +13,16 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_system_ui.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/app_selection_sheet.dart';
 import '../../../widgets/birth_date_field.dart';
-import '../../../widgets/clipped_text.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/gender_picker.dart';
 import '../../../widgets/interest_picker_sheet.dart';
 import '../../../widgets/profile_avatar.dart';
-import '../../auth/widgets/login_hero_header.dart';
 import '../../auth/widgets/register_form_widgets.dart';
 import '../controllers/profile_controller.dart';
+import '../widgets/profile_page_parts.dart';
 
 /// تعديل الملف الشخصي: كل معلومة سطر (أيقونة، اسمها، قيمتها)، والضغط عليه يفتح ورقة لتعديلها.
 /// التعديلات تبقى محلية حتى «حفظ التغييرات»، ويظهر زره فقط حين يوجد ما يُحفظ.
@@ -30,22 +30,16 @@ class EditProfileView extends GetView<ProfileController> {
   const EditProfileView({super.key});
 
   /// الرجوع (زر النظام أو السهم) وفيه تغييرات غير محفوظة: يُسأل المستخدم بدل أن تضيع بصمت.
-  Future<void> _confirmLeave(BuildContext context) async {
-    final discard = await Get.dialog<bool>(
-      AlertDialog(
-        title: Text('unsaved_leave_title'.tr),
-        content: Text('unsaved_leave_message'.tr),
-        actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: Text('keep_editing'.tr)),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 46), backgroundColor: AppColors.danger),
-            onPressed: () => Get.back(result: true),
-            child: Text('discard_changes'.tr),
-          ),
-        ],
-      ),
+  Future<void> _confirmLeave() async {
+    final discard = await AppDialog.confirm(
+      icon: Icons.edit_note_rounded,
+      tone: AppDialogTone.danger,
+      title: 'unsaved_leave_title'.tr,
+      message: 'unsaved_leave_message'.tr,
+      confirmLabel: 'discard_changes'.tr,
+      cancelLabel: 'keep_editing'.tr,
     );
-    if (discard != true) return;
+    if (!discard) return;
     await controller.discardChanges();
     Get.back<void>();
   }
@@ -56,7 +50,7 @@ class EditProfileView extends GetView<ProfileController> {
       () => PopScope(
         canPop: !controller.hasChanges.value || controller.isSaving.value,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _confirmLeave(context);
+          if (!didPop) _confirmLeave();
         },
         child: _buildPage(context),
       ),
@@ -74,7 +68,7 @@ class EditProfileView extends GetView<ProfileController> {
           final _ = localeRebuildToken;
           return Column(
             children: [
-              const _TopBar(),
+              ProfileTopBar(title: 'profile_edit'.tr),
               Expanded(
                 child: SingleChildScrollView(
                   physics: const ClampingScrollPhysics(),
@@ -111,47 +105,6 @@ class EditProfileView extends GetView<ProfileController> {
   }
 }
 
-/// زر الرجوع والعنوان: ثابتان فوق المحتوى، وخلفهما شريط الحالة.
-class _TopBar extends StatelessWidget {
-  const _TopBar();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: LoginHeroHeader.topColor,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(12, MediaQuery.paddingOf(context).top + 4, 12, 4),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () => Navigator.of(context).maybePop(),
-              style: IconButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.textPrimary,
-                fixedSize: const Size.square(40),
-              ),
-              icon: const Icon(Icons.arrow_back_rounded, size: 22),
-            ),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: ClippedText(
-                  'profile_edit'.tr,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  style: AppFonts.tajawal(fontSize: AppTextSize.xl, fontWeight: FontWeight.w800, color: Colors.white),
-                ),
-              ),
-            ),
-            const SizedBox(width: 48),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// الصورة والاسم فوق خلفية بنفسجية تنزل تحت أول بطاقة.
 class _ProfileHeader extends GetView<ProfileController> {
   const _ProfileHeader();
@@ -161,7 +114,7 @@ class _ProfileHeader extends GetView<ProfileController> {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: const _HeaderPainter(_cardOverlap),
+      painter: const ProfileHeaderPainter(_cardOverlap),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
         child: SizedBox(
@@ -215,33 +168,6 @@ class _ProfileHeader extends GetView<ProfileController> {
   }
 }
 
-class _HeaderPainter extends CustomPainter {
-  const _HeaderPainter(this.overlap);
-
-  final double overlap;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & Size(size.width, size.height + overlap);
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        rect,
-        bottomLeft: const Radius.circular(AppRadius.lg),
-        bottomRight: const Radius.circular(AppRadius.lg),
-      ),
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [LoginHeroHeader.topColor, AppColors.primaryStrong],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeaderPainter oldDelegate) => oldDelegate.overlap != overlap;
-}
-
 String _fullName(ProfileController c) =>
     [c.firstNameController.text.trim(), c.lastNameController.text.trim()].where((part) => part.isNotEmpty).join(' ');
 
@@ -278,7 +204,7 @@ class _PersonalRows extends GetView<ProfileController> {
       final gender = controller.selectedGender.value;
       final birth = controller.birthDate.value;
       final now = DateTime.now();
-      return _RowsCard(
+      return ProfileRowsCard(
         children: [
           ListenableBuilder(
             listenable: Listenable.merge([controller.firstNameController, controller.lastNameController]),
@@ -337,7 +263,7 @@ class _StudyRows extends GetView<ProfileController> {
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () => _RowsCard(
+      () => ProfileRowsCard(
         title: 'my_study'.tr,
         children: [
           _ChoiceRow<String>(
@@ -424,7 +350,7 @@ class _AccountRows extends GetView<ProfileController> {
       final email = controller.email.value;
       final emailVerified = email == null ? null : storage.emailVerified.value;
       final canVerifyEmail = AppFlags.emailVerificationEnabled && emailVerified == false;
-      return _RowsCard(
+      return ProfileRowsCard(
         title: 'my_account'.tr,
         children: [
           ValueListenableBuilder<TextEditingValue>(
@@ -459,45 +385,6 @@ class _AccountRows extends GetView<ProfileController> {
         ],
       );
     });
-  }
-}
-
-/// بطاقة بيضاء فيها أسطر بينها خط رفيع، وفوقها عنوان اختياري.
-class _RowsCard extends StatelessWidget {
-  const _RowsCard({required this.children, this.title});
-
-  final String? title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null)
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(6, 18, 6, 8),
-            child: Semantics(header: true, child: Text(title!, style: AppTypography.sectionTitle())),
-          ),
-        Material(
-          color: AppColors.card,
-          clipBehavior: Clip.antiAlias,
-          shape: const RoundedRectangleBorder(
-            borderRadius: AppCorners.md,
-            side: BorderSide(color: AppColors.borderNeutral),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, child) in children.indexed) ...[
-                if (i > 0) const Divider(height: 1, thickness: 1, indent: 14, endIndent: 14, color: AppColors.surface),
-                child,
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
   }
 }
 
@@ -541,15 +428,7 @@ class _InfoRow extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 10, 8),
               child: Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(AppRadius.xs),
-                    ),
-                    child: Icon(icon, color: AppColors.primaryInk, size: 20),
-                  ),
+                  ProfileRowIcon(icon),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Wrap(

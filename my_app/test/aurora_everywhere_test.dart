@@ -49,7 +49,6 @@ void main() {
     final before = controller.courses.length;
     expect(before, greaterThan(0));
     expect(find.byType(CourseListCard), findsNWidgets(before));
-    expect(find.byType(CourseRowCard), findsNothing);
 
     await tester.tap(find.byType(CourseFavoriteButton).first);
     await tester.pump(const Duration(milliseconds: 300));

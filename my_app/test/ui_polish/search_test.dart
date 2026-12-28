@@ -131,7 +131,7 @@ void main() {
       expect(repo.calls, isEmpty, reason: 'still inside the debounce');
       expect(c.isSearching.value, isTrue);
       expect(find.text('search_no_results'.tr), findsNothing);
-      expect(find.byType(AppSliverRowListSkeleton), findsOneWidget);
+      expect(find.byType(AppSliverCourseListSkeleton), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       expect(c.isSearching.value, isFalse);
@@ -209,7 +209,7 @@ void main() {
     testWidgets('scope tabs are visible with live counts and switch the controller scope', (tester) async {
       final (c, _) = await _setUp();
       await _pumpView(tester);
-      for (final label in ['الكل', 'دورات', 'معاهد', 'مدرّبون']) {
+      for (final label in ['الكل', 'دورات', 'معاهد', 'مدرّسون']) {
         expect(find.text(label), findsOneWidget);
       }
       // بلا بحث: بلا أعداد.
@@ -224,7 +224,7 @@ void main() {
       await tester.tap(find.text('معاهد'));
       await tester.pump(const Duration(milliseconds: 100));
       expect(c.selectedScope.value, SearchScope.institutes);
-      expect(find.byType(CourseRowCard), findsNothing);
+      expect(find.byType(CourseListCard), findsNothing);
       expect(find.byType(InstituteListCard), findsNWidgets(_institutes));
     });
 
@@ -234,8 +234,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'فلاتر');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(CourseRowCard), findsWidgets);
-      expect(find.byType(AppRowCard), findsWidgets);
+      expect(find.byType(CourseListCard), findsWidgets);
       expect(c.hasAnyResults, isTrue);
     });
 

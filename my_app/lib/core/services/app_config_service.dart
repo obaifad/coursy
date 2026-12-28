@@ -4,7 +4,7 @@ import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import '../../theme/app_colors.dart';
+import '../../widgets/app_dialog.dart';
 import '../config/app_debug_log.dart';
 import '../network/api_client.dart';
 import '../network/api_endpoints.dart';
@@ -108,6 +108,7 @@ class AppConfigService extends GetxService {
     switch (decideAppConfigAction(config, version)) {
       case AppConfigAction.maintenance:
         await _showBlocking(
+          icon: Icons.build_circle_outlined,
           title: 'maintenance_title'.tr,
           message: config.maintenanceMessage ?? 'maintenance_default_msg'.tr,
           actionLabel: 'retry'.tr,
@@ -119,6 +120,7 @@ class AppConfigService extends GetxService {
         );
       case AppConfigAction.forceUpdate:
         await _showBlocking(
+          icon: Icons.system_update_rounded,
           title: 'update_required_title'.tr,
           message: 'update_required_msg'.tr,
           actionLabel: 'update_now'.tr,
@@ -127,21 +129,14 @@ class AppConfigService extends GetxService {
       case AppConfigAction.suggestUpdate:
         final storage = GetStorage();
         if (storage.read<String>(_dismissedKey) == config.latestVersion) return;
-        final update = await Get.dialog<bool>(
-          AlertDialog(
-            title: Text('update_available_title'.tr),
-            content: Text('update_available_msg'.tr),
-            actions: [
-              TextButton(onPressed: () => Get.back(result: false), child: Text('later'.tr)),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(96, 46)),
-                onPressed: () => Get.back(result: true),
-                child: Text('update_now'.tr),
-              ),
-            ],
-          ),
+        final update = await AppDialog.confirm(
+          icon: Icons.system_update_rounded,
+          title: 'update_available_title'.tr,
+          message: 'update_available_msg'.tr,
+          confirmLabel: 'update_now'.tr,
+          cancelLabel: 'later'.tr,
         );
-        if (update == true) {
+        if (update) {
           await _openStore(config);
         } else {
           await storage.write(_dismissedKey, config.latestVersion);
@@ -158,6 +153,7 @@ class AppConfigService extends GetxService {
 
   /// حوار لا يُغلق بالرجوع ولا بالضغط خارجه.
   Future<void> _showBlocking({
+    required IconData icon,
     required String title,
     required String message,
     required String actionLabel,
@@ -166,18 +162,7 @@ class AppConfigService extends GetxService {
     return Get.dialog<void>(
       PopScope(
         canPop: false,
-        child: AlertDialog(
-          icon: const Icon(Icons.system_update_rounded, color: AppColors.primary, size: 36),
-          title: Text(title, textAlign: TextAlign.center),
-          content: Text(message, textAlign: TextAlign.center),
-          actions: [
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              onPressed: onAction,
-              child: Text(actionLabel),
-            ),
-          ],
-        ),
+        child: AppDialog(icon: icon, title: title, message: message, confirmLabel: actionLabel, onConfirm: onAction),
       ),
       barrierDismissible: false,
     );

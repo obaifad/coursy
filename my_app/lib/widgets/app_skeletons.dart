@@ -218,7 +218,14 @@ class AppSliverBoardingSkeleton extends StatelessWidget {
 
 /// هيكل قوائم الدورات بالبطاقة البيضاء الأفقية ([CourseListCard]): كل الدورات، التصنيف، المفضلة.
 class AppSliverCourseListSkeleton extends StatelessWidget {
-  const AppSliverCourseListSkeleton({super.key, this.itemCount = 4, this.padding = const EdgeInsets.all(16)});
+  const AppSliverCourseListSkeleton({
+    super.key,
+    this.itemCount = 4,
+    this.padding = const EdgeInsets.all(16),
+    this.showInstitute = true,
+  });
+
+  final bool showInstitute;
 
   final int itemCount;
   final EdgeInsetsGeometry padding;
@@ -244,38 +251,16 @@ class AppSliverCourseListSkeleton extends StatelessWidget {
         sliver: SliverList.separated(
           itemCount: itemCount,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (_, __) => CourseListCard(course: _placeholder),
+          itemBuilder: (_, __) => CourseListCard(course: _placeholder, showInstitute: showInstitute),
         ),
       ),
     );
   }
 }
 
-/// هيكل قوائم البطاقات الصفّية ([AppRowCard]) — نفس الارتفاع والصورة في جهة البداية.
-class AppRowListSkeleton extends StatelessWidget {
-  const AppRowListSkeleton({super.key, this.itemCount = 6, this.padding = const EdgeInsets.all(16)});
-
-  final int itemCount;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return Skeletonizer(
-      enabled: true,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: padding,
-        itemCount: itemCount,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (_, __) => const _SkeletonRowCard(),
-      ),
-    );
-  }
-}
-
-/// نفس [AppRowListSkeleton] كـ sliver، داخل CustomScrollView برأس ينطوي.
-class AppSliverRowListSkeleton extends StatelessWidget {
-  const AppSliverRowListSkeleton({super.key, this.itemCount = 6, this.padding = const EdgeInsets.all(16)});
+/// هيكل قوائم المعاهد: البطاقة الحقيقية ([InstituteListCard]) ببيانات وهمية.
+class AppSliverInstituteListSkeleton extends StatelessWidget {
+  const AppSliverInstituteListSkeleton({super.key, this.itemCount = 7, this.padding = const EdgeInsets.all(16)});
 
   final int itemCount;
   final EdgeInsetsGeometry padding;
@@ -289,7 +274,7 @@ class AppSliverRowListSkeleton extends StatelessWidget {
         sliver: SliverList.separated(
           itemCount: itemCount,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (_, __) => const _SkeletonRowCard(),
+          itemBuilder: (_, __) => InstituteListCard(institute: AppSkeletonData.institute),
         ),
       ),
     );
@@ -303,7 +288,6 @@ abstract final class AppSkeletonData {
     'id': 0,
     'name_ar': 'اسم المعهد التدريبي',
     'name_en': 'Training institute name',
-    'average_rating': '4.5',
     'courses_count': 12,
     'city': {'id': 0, 'name_ar': 'دمشق', 'name_en': 'Damascus'},
   });
@@ -326,6 +310,15 @@ abstract final class AppSkeletonData {
     'is_private': 1,
   });
 
+  /// مدرّس في معهد: الاسم والمادة فقط، كأغلب مدرّسي المعاهد.
+  static final InstructorModel instituteInstructor = InstructorModel.fromJson({
+    'id': 0,
+    'name_ar': 'اسم المدرّس',
+    'name_en': 'Instructor name',
+    'specialization_ar': 'التخصص',
+    'specialization_en': 'Specialization',
+  });
+
   /// صفّا تصنيفات الرئيسية (8 بلاطات) بأسماء من سطر واحد — كأغلب التصنيفات.
   static final List<CategoryModel> categories = [
     for (var i = 1; i <= 8; i++) CategoryModel(id: -i, nameAr: 'تصنيف', nameEn: 'Category', coursesCount: 10),
@@ -334,10 +327,18 @@ abstract final class AppSkeletonData {
 
 /// هيكل قائمة مدرّسين خصوصيين ([PrivateInstructorListCard]) كـ sliver — البطاقة الحقيقية ببيانات وهمية.
 class AppSliverInstructorListSkeleton extends StatelessWidget {
-  const AppSliverInstructorListSkeleton({super.key, this.itemCount = 6, required this.padding});
+  const AppSliverInstructorListSkeleton({
+    super.key,
+    this.itemCount = 6,
+    required this.padding,
+    this.atInstitute = false,
+  });
 
   final int itemCount;
   final EdgeInsetsGeometry padding;
+
+  /// مدرّسو معهد: بطاقات أقصر بلا شريط سعر.
+  final bool atInstitute;
 
   @override
   Widget build(BuildContext context) {
@@ -347,8 +348,10 @@ class AppSliverInstructorListSkeleton extends StatelessWidget {
         padding: padding,
         sliver: SliverList.separated(
           itemCount: itemCount,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (_, __) => PrivateInstructorListCard(instructor: AppSkeletonData.instructor),
+          separatorBuilder: (_, __) => SizedBox(height: atInstitute ? 8 : 12),
+          itemBuilder: (_, __) => PrivateInstructorListCard(
+            instructor: atInstitute ? AppSkeletonData.instituteInstructor : AppSkeletonData.instructor,
+          ),
         ),
       ),
     );
@@ -764,24 +767,6 @@ class _SkeletonAuroraCard extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-class _SkeletonRowCard extends StatelessWidget {
-  const _SkeletonRowCard();
-
-  @override
-  Widget build(BuildContext context) {
-    // البطاقة الصفّية الحقيقية نفسها بنصوص وهمية: نفس ارتفاعها (118 أو أكثر مع تكبير الخط) بكل اللغات —
-    // النسخة المرسومة يدوياً كانت أطول بالعربية (170 بدل 118) فتقفز القوائم عند وصول البيانات.
-    return const AppRowCard(
-      leading: ColoredBox(color: AppColors.primary),
-      title: AppRowTitle('اسم العنصر في القائمة'),
-      subtitle: AppRowMeta(icon: Icons.apartment_rounded, text: 'المعهد • المدينة'),
-      footer: AppRowMetaLine(
-        items: [AppRowMeta(icon: Icons.schedule_rounded, text: '12 أسبوعاً')],
-      ),
     );
   }
 }

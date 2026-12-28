@@ -134,77 +134,81 @@ class _RegisterViewState extends State<RegisterView> {
         child: Scaffold(
           backgroundColor: metrics.useSplitLayout ? Colors.white : const Color(0xFFF3F1FF),
           resizeToAvoidBottomInset: true,
-          body: Obx(() {
-            final _ = localeRebuildToken;
-            final stepLabel = 'register_step'.trParams({'step': '${controller.registerStep.value + 1}'});
-            final form = _RegisterFormBody(metrics: metrics);
+          body: _StepBackScope(
+            child: Obx(() {
+              final _ = localeRebuildToken;
+              final stepLabel = 'register_step'.trParams({'step': '${controller.registerStep.value + 1}'});
+              final form = _RegisterFormBody(metrics: metrics);
 
-            if (metrics.useSplitLayout) {
-              return SafeArea(
-                child: AuthSplitLayout(
-                  metrics: metrics,
-                  heroVariant: AuthSplitHeroVariant.register,
-                  bottomInset: context.keyboardInset,
-                  form: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppLogo(height: metrics.logoHeight, alignment: AlignmentDirectional.centerStart),
-                      SizedBox(height: metrics.sectionGap),
-                      _RegisterSplitTitle(stepLabel: stepLabel),
-                      SizedBox(height: metrics.sectionGap),
-                      form,
-                    ],
+              if (metrics.useSplitLayout) {
+                return SafeArea(
+                  child: AuthSplitLayout(
+                    metrics: metrics,
+                    heroVariant: AuthSplitHeroVariant.register,
+                    bottomInset: context.keyboardInset,
+                    form: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppLogo(height: metrics.logoHeight, alignment: AlignmentDirectional.centerStart),
+                        SizedBox(height: metrics.sectionGap),
+                        _RegisterSplitTitle(stepLabel: stepLabel),
+                        SizedBox(height: metrics.sectionGap),
+                        form,
+                      ],
+                    ),
                   ),
-                ),
-              );
-            }
+                );
+              }
 
-            return AuthPhonePage(
-              metrics: metrics,
-              header: LoginHeroHeader(
+              return AuthPhonePage(
                 metrics: metrics,
-                title: 'register_title'.tr,
-                subtitle: stepLabel,
-                onBack: controller.previousRegisterStep,
-                short: true,
-              ),
-              child: form,
-            );
-          }),
+                header: LoginHeroHeader(metrics: metrics, title: 'register_title'.tr, subtitle: stepLabel, short: true),
+                child: form,
+              );
+            }),
+          ),
         ),
       ),
     );
   }
 }
 
-/// عنوان الشاشة مع زر الرجوع على التابلت؛ على الهاتف هما في الرأس.
-class _RegisterSplitTitle extends GetView<AuthController> {
+/// رجوع الهاتف في الخطوة 2 أو 3 يعيد خطوة، ولا يغلق الشاشة ويضيّع ما كُتب.
+class _StepBackScope extends GetView<AuthController> {
+  const _StepBackScope({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(
+      () => PopScope(
+        canPop: controller.registerStep.value == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || controller.isAdvancingStep.value || controller.isSubmittingRegister.value) return;
+          controller.previousRegisterStep();
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// عنوان الشاشة على التابلت؛ على الهاتف هو في الرأس.
+class _RegisterSplitTitle extends StatelessWidget {
   const _RegisterSplitTitle({required this.stepLabel});
 
   final String stepLabel;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        IconButton(
-          tooltip: 'back'.tr,
-          onPressed: controller.previousRegisterStep,
-          icon: const Icon(Icons.arrow_back_rounded),
-          style: IconButton.styleFrom(backgroundColor: Colors.white),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('register_title'.tr, style: RegisterDecor.heading(context)),
-              const SizedBox(height: 2),
-              Text(stepLabel, style: RegisterDecor.subheading(context)),
-            ],
-          ),
-        ),
+        Text('register_title'.tr, style: RegisterDecor.heading(context)),
+        const SizedBox(height: 2),
+        Text(stepLabel, style: RegisterDecor.subheading(context)),
       ],
     );
   }
@@ -311,7 +315,7 @@ class _RegisterFormBody extends GetView<AuthController> {
               label: 'guest_visit_short'.tr,
               primaryText: true,
               compact: true,
-              onPressed: AppNavigation.enterAsGuest,
+              onPressed: AppNavigation.leaveAuthAsGuest,
             ),
           ),
         ],

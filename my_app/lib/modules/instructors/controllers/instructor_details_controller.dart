@@ -42,6 +42,15 @@ class InstructorDetailsController extends GetxController with SettledLoad {
   bool _coursesLoaded = false;
   static const _coursesPerPage = 12;
 
+  /// ما يظهر من الدورات والتقييمات قبل «عرض الكل».
+  static const previewCourses = 4;
+  static const previewReviews = 3;
+
+  /// معهد مختار لتصفية الدورات (null = كل المعاهد).
+  final courseInstituteId = RxnInt();
+  final coursesExpanded = false.obs;
+  final reviewsExpanded = false.obs;
+
   Worker? _favoritesWorker;
 
   @override
@@ -180,6 +189,8 @@ class InstructorDetailsController extends GetxController with SettledLoad {
       _coursesLoaded = true;
       if (reset) {
         courses.assignAll(result.items);
+        // المعهد المختار لم يعد بين الدورات بعد التحديث.
+        if (!courseInstitutes.containsKey(courseInstituteId.value)) courseInstituteId.value = null;
       } else {
         courses.addAll(result.items);
       }
@@ -196,6 +207,42 @@ class InstructorDetailsController extends GetxController with SettledLoad {
       if (reset) isLoadingCourses.value = false;
     }
   }
+
+  /// معاهد الدورات المعروضة: المعرّف ← الاسم، بترتيب ظهورها.
+  Map<int, String> get courseInstitutes => {
+    for (final c in courses)
+      if (c.instituteId case final id? when id > 0 && c.institute.trim().isNotEmpty) id: c.institute.trim(),
+  };
+
+  /// عدد دوراته في معهد — null قبل وصول كل الصفحات (العدد سيكون ناقصاً).
+  int? coursesInInstitute(int instituteId) =>
+      !hasMoreCourses.value ? courses.where((c) => c.instituteId == instituteId).length : null;
+
+  List<CourseModel> get _filteredCourses {
+    final id = courseInstituteId.value;
+    return id == null ? courses : courses.where((c) => c.instituteId == id).toList();
+  }
+
+  /// مع معهد مختار تُجلب بقية الصفحات تلقائياً (تذييل القائمة)، فالعدد هنا لما وصل منها.
+  int get filteredCoursesCount => courseInstituteId.value == null ? totalCourses.value : _filteredCourses.length;
+
+  /// زر «عرض الكل» يستحق الظهور حين يخفي أكثر من دورة واحدة.
+  bool get canShowAllCourses {
+    if (coursesExpanded.value) return false;
+    if (hasMoreCourses.value) return courseInstituteId.value == null;
+    return _filteredCourses.length > previewCourses + 1;
+  }
+
+  List<CourseModel> get visibleCourses =>
+      canShowAllCourses ? _filteredCourses.take(previewCourses).toList() : _filteredCourses;
+
+  void selectCourseInstitute(int? instituteId) {
+    courseInstituteId.value = instituteId;
+    coursesExpanded.value = false;
+  }
+
+  double get averageRating =>
+      reviews.isEmpty ? 0 : reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
 
   Future<void> retryCourses() => _loadCourses(reset: true);
 

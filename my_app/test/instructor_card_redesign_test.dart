@@ -2,25 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:my_app/core/models/app_models.dart';
+import 'package:my_app/core/utils/course_subject.dart';
+import 'package:my_app/widgets/app_widgets.dart';
 import 'package:my_app/widgets/design_system.dart';
 
 import 'layout/layout_harness.dart';
 
-/// بطاقة المدرّس في شريط الرئيسية (التصميم الجديد): بطاقة بيضاء بلا رأس ملوّن، الصورة الدائرية في أعلاها بشارة
-/// قبعة التخرّج، الاسم والتخصص في المنتصف، كبسولة الخبرة، وزر السعر بتدرّج الهوية وساعة رملية بعده.
+/// بطاقة المدرّس في شريط الرئيسية: رأس بلون مادته، الصورة الدائرية على حدّه، الاسم والمادة والخبرة في المنتصف،
+/// وسعر الساعة في الأسفل.
 void main() {
   setUpAll(loadAuditFonts);
   tearDown(Get.reset);
 
-  InstructorModel tutor({int experience = 3}) => InstructorModel.fromJson({
+  InstructorModel tutor([Map<String, dynamic> extra = const {}]) => InstructorModel.fromJson({
     'id': 9,
-    'name_ar': 'الأستاذ أحمد سعيد',
-    'name_en': 'Mr. Ahmad Saeed',
-    'specialization_ar': 'مدرس اللغة العربية',
-    'specialization_en': 'Arabic language teacher',
-    'experience_years': experience,
-    'hourly_price': 5533,
+    'name_ar': 'أحمد سعيد',
+    'name_en': 'Ahmad Saeed',
+    'gender': 'male',
+    'specialization_ar': 'الرياضيات',
+    'specialization_en': 'Mathematics',
+    'experience_years': 3,
+    'hourly_price': 50000,
     'is_private': 1,
+    ...extra,
   });
 
   Future<void> pump(WidgetTester tester, InstructorModel instructor, {String locale = 'ar'}) async {
@@ -28,6 +32,8 @@ void main() {
     tester.view.physicalSize = const Size(400, 500);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    // GetMaterialApp لا يعيد بناء home إن تغيّر: شجرة جديدة.
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       auditApp(
         locale: locale,
@@ -40,74 +46,62 @@ void main() {
 
   Finder inCard(Finder f) => find.descendant(of: find.byType(PrivateInstructorMiniCard), matching: f);
 
-  for (final locale in ['ar', 'en']) {
-    testWidgets('plain white card: avatar at the top, cap badge, centred text ($locale)', (tester) async {
-      await pump(tester, tutor(), locale: locale);
-      final card = tester.getRect(find.byType(PrivateInstructorMiniCard));
-      // لا رأس ملوّن ولا رسوم: التدرّج الوحيد في البطاقة هو زر السعر.
-      final gradients = inCard(
+  LinearGradient band(WidgetTester tester) {
+    final boxes = tester.widgetList<DecoratedBox>(
+      inCard(
         find.byWidgetPredicate(
           (w) => w is DecoratedBox && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).gradient != null,
         ),
-      );
-      expect(gradients, findsOneWidget);
-      expect(find.descendant(of: gradients, matching: find.textContaining('hourly_rate_label'.tr)), findsOneWidget);
-      expect(
-        inCard(find.byType(CustomPaint)).evaluate().where((e) {
-          final painter = (e.widget as CustomPaint).painter;
-          return painter != null && painter.runtimeType.toString() == '_TutorArtPainter';
-        }),
-        isEmpty,
-      );
+      ),
+    );
+    return (boxes.single.decoration as BoxDecoration).gradient! as LinearGradient;
+  }
 
+  for (final locale in ['ar', 'en']) {
+    testWidgets('subject band, photo over its edge, centred text and the hourly price ($locale)', (tester) async {
+      await pump(tester, tutor(), locale: locale);
+      final card = tester.getRect(find.byType(PrivateInstructorMiniCard));
       final photo = tester.getRect(inCard(find.byType(ClipOval)));
-      expect(photo.center.dx, moreOrLessEquals(card.center.dx, epsilon: 0.5), reason: 'avatar centred');
-      // الحلقة (2.5) والإطار الأبيض (3) حول الصورة، وأعلاها تحت أعلى البطاقة بـ 18.
-      expect(photo.top - 5.5 - card.top, moreOrLessEquals(18, epsilon: 0.5));
-
-      final cap = tester.getRect(inCard(find.byIcon(Icons.school_rounded)));
-      expect(cap.center.dx, greaterThan(photo.center.dx), reason: 'badge on the right');
-      expect(cap.center.dy, lessThan(photo.center.dy), reason: 'badge on the top edge');
+      expect(photo.center.dx, moreOrLessEquals(card.center.dx, epsilon: 0.5));
+      expect(card.top + 78, inExclusiveRange(photo.top, photo.bottom), reason: 'the photo crosses the band edge');
 
       final name = tester.getRect(find.text(tutor().name));
       expect(name.top, greaterThan(photo.bottom));
       expect(name.center.dx, moreOrLessEquals(card.center.dx, epsilon: 1));
-      expect(find.text(tutor().specializationLabel!), findsOneWidget);
-    });
-
-    testWidgets('the experience pill alone, centred, and an hourglass after the price ($locale)', (tester) async {
-      await pump(tester, tutor(), locale: locale);
-      expect(inCard(find.byIcon(Icons.menu_book_outlined)), findsNothing, reason: 'no book badge');
-      final card = tester.getRect(find.byType(PrivateInstructorMiniCard));
-      final medal = tester.getRect(inCard(find.byIcon(Icons.workspace_premium_rounded)));
-      final pillRect = tester.getRect(
-        find.ancestor(of: find.byIcon(Icons.workspace_premium_rounded), matching: find.byType(DecoratedBox)).first,
-      );
-      expect(pillRect.center.dx, moreOrLessEquals(card.center.dx, epsilon: 0.5), reason: 'pill centred');
-      expect(pillRect.height, 28, reason: 'pill keeps the row height');
-      expect(pillRect.contains(medal.center), isTrue);
-
-      final button = find.ancestor(of: find.textContaining('hourly_rate_label'.tr), matching: find.byType(Container));
-      final hourglass = tester.getRect(inCard(find.byIcon(Icons.hourglass_bottom_rounded)));
-      final label = tester.getRect(find.textContaining('hourly_rate_label'.tr));
-      expect(
-        locale == 'ar' ? hourglass.right < label.left : hourglass.left > label.right,
-        isTrue,
-        reason: 'the hourglass trails the price',
-      );
-      final decoration = tester.widget<Container>(button.first).decoration! as BoxDecoration;
-      expect(decoration.gradient, isNotNull, reason: 'gradient button');
+      expect(find.text(locale == 'ar' ? 'أستاذ الرياضيات' : 'Mathematics teacher'), findsOneWidget);
+      expect(find.text(tutor().hourlyPrice!), findsOneWidget);
+      expect(find.text('price_per_hour'.tr), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('no experience: no pill, same card height', (tester) async {
+  testWidgets('the band takes the colour of the subject, like the course cards', (tester) async {
     await pump(tester, tutor());
-    final withExperience = tester.getSize(find.byType(PrivateInstructorMiniCard)).height;
-    // GetMaterialApp لا يعيد بناء home إن تغيّر: شجرة جديدة.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await pump(tester, tutor(experience: 0));
-    expect(find.byIcon(Icons.workspace_premium_rounded), findsNothing);
-    expect(inCard(find.byIcon(Icons.menu_book_outlined)), findsNothing);
-    expect(tester.getSize(find.byType(PrivateInstructorMiniCard)).height, withExperience);
+    final math = courseSubjectColors(CourseSubject.math);
+    expect(band(tester).colors, [math.light, math.dark]);
+    await pump(tester, tutor({'specialization_ar': 'الكيمياء', 'specialization_en': 'Chemistry', 'gender': 'female'}));
+    final chemistry = courseSubjectColors(CourseSubject.chemistry);
+    expect(band(tester).colors, [chemistry.light, chemistry.dark]);
+    expect(find.text('أستاذة الكيمياء'), findsOneWidget);
+  });
+
+  testWidgets('no price: opens the page, never promises a booking', (tester) async {
+    await pump(tester, tutor({'hourly_price': null}));
+    expect(find.text('instructor_open_page'.tr), findsOneWidget);
+    expect(find.text('book_now'.tr), findsNothing);
+    expect(find.text('price_per_hour'.tr), findsNothing);
+  });
+
+  testWidgets('missing experience and price keep the same card height', (tester) async {
+    await pump(tester, tutor());
+    final full = tester.getSize(find.byType(PrivateInstructorMiniCard)).height;
+    await pump(tester, tutor({'experience_years': 0, 'hourly_price': null}));
+    expect(tester.getSize(find.byType(PrivateInstructorMiniCard)).height, full);
+  });
+
+  testWidgets('two whole cards fit a 360 wide phone', (tester) async {
+    await pump(tester, tutor());
+    final width = tester.getSize(find.byType(PrivateInstructorMiniCard)).width;
+    expect(16 + width * 2 + 12, lessThanOrEqualTo(360));
   });
 }

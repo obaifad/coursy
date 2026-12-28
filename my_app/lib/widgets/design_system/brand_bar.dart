@@ -99,15 +99,7 @@ class AppBrandBackButton extends StatelessWidget {
               radius: target / 2,
               child: SizedBox.square(
                 dimension: target,
-                child: Center(
-                  child: Container(
-                    key: circleKey,
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
-                    child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
-                  ),
-                ),
+                child: Center(child: const AppBackCircle(key: circleKey)),
               ),
             ),
           ),

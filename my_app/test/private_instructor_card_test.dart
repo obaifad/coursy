@@ -8,8 +8,8 @@ import 'package:my_app/widgets/design_system.dart';
 import 'layout/layout_harness.dart';
 import 'layout/sample_data.dart';
 
-/// بطاقة «مدرّسون خصوصيون» في الرئيسية (بشكل بطاقة الطبيب): تتّسع في شريط الرئيسية بأي حجم خط،
-/// وتعرض الصورة الدائرية، الاسم، التخصص، الخبرة، وزراً عريضاً بسعر الساعة.
+/// بطاقة «مدرّسون خصوصيون» في الرئيسية: تتّسع في شريط الرئيسية بأي حجم خط،
+/// وتعرض الصورة الدائرية، الاسم، التخصص، الخبرة، وسعر الساعة.
 void main() {
   setUpAll(loadAuditFonts);
   setUp(() => Get.locale = const Locale('ar'));
@@ -52,7 +52,7 @@ void main() {
     });
   }
 
-  testWidgets('circular photo on top, name, specialization, experience and an hourly-price button', (tester) async {
+  testWidgets('circular photo on top, name, specialization, experience and the hourly price', (tester) async {
     final instructor = InstructorModel.fromJson({
       'id': 7,
       'name_ar': 'طارق ناصر',
@@ -70,7 +70,7 @@ void main() {
     final name = tester.getRect(find.text(instructor.name));
     expect(photo.bottom, lessThan(name.top));
     expect(find.text(instructor.specializationLabel!), findsOneWidget);
-    expect(find.textContaining('hourly_rate_label'.tr), findsOneWidget);
+    expect(find.text(instructor.hourlyPrice!), findsOneWidget);
   });
 
   group('profile photo frame and fallback icons', () {
@@ -86,7 +86,7 @@ void main() {
       expect(person({}).gender, isNull);
     });
 
-    testWidgets('the photo sits in a soft theme-coloured circular border', (tester) async {
+    testWidgets('the photo sits in a white circular border over the subject band', (tester) async {
       await pump(tester, person({'image': 'https://coursy.sy/storage/i.jpg'}), 1);
       final frame = tester.widget<Container>(
         find.ancestor(of: find.byType(ClipOval), matching: find.byType(Container)).first,
@@ -94,7 +94,7 @@ void main() {
       final decoration = frame.decoration! as BoxDecoration;
       expect(decoration.shape, BoxShape.circle);
       final border = decoration.border! as Border;
-      expect(border.top.color.toARGB32() & 0x00FFFFFF, AppColors.primary.toARGB32() & 0x00FFFFFF);
+      expect(border.top.color, Colors.white);
       expect(border.top.width, inInclusiveRange(2, 3));
       expect(find.byIcon(Icons.face_rounded), findsNothing, reason: 'a real photo is shown as is');
     });

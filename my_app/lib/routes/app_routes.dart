@@ -16,7 +16,6 @@ abstract class AppRoutes {
   static const myCourses = '/my-courses';
   static const settings = '/settings';
   static const categoryCourses = '/category-courses';
-  static const instructorCourses = '/instructor-courses';
   static const privateInstructors = '/private-instructors';
   static const instructorDetails = '/instructor-details';
   static const instructorSubjectInstructors = '/instructor-subject-instructors';

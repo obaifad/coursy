@@ -11,9 +11,9 @@ import '../../../theme/app_fonts.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/otp_code_field.dart';
 import '../controllers/forgot_password_controller.dart';
+import '../../profile/widgets/profile_page_parts.dart';
 import '../widgets/password_field.dart';
 import '../widgets/register_form_widgets.dart';
-import '../../../widgets/clipped_text.dart';
 
 /// رقم أو بريد داخل جملة عربية: يبقى من اليسار لليمين («093***790» لا تنقلب).
 String _ltr(String value) => '\u2066$value\u2069';
@@ -32,29 +32,23 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) controller.editLogin();
         },
-        child: Scaffold(
-          resizeToAvoidBottomInset: true,
-          appBar: AppBar(title: ClippedText('forgot_title'.tr)),
-          body: Container(
-            decoration: const BoxDecoration(gradient: AppGradients.screenBg),
-            child: AppMaxWidth(
-              maxWidth: ResponsiveModals.dialogMaxWidth(context),
-              child: ListView(
-                key: ValueKey(codeStep),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + context.keyboardInset),
-                children: [
-                  const Icon(Icons.lock_reset_rounded, size: 56, color: AppColors.primary),
-                  const SizedBox(height: 12),
-                  _Intro(controller: controller),
-                  const SizedBox(height: 20),
-                  SoftCard(
-                    child: codeStep ? _ResetStep(controller: controller) : _IdentifierStep(controller: controller),
-                  ),
-                ],
-              ),
-            ),
+        child: ProfileHeaderPage(
+          title: 'forgot_title'.tr,
+          listKey: ValueKey(codeStep),
+          maxWidth: ResponsiveModals.dialogMaxWidth(context),
+          bottomPadding: 16 + context.keyboardInset,
+          header: Column(
+            children: [
+              const Icon(Icons.lock_reset_rounded, size: 56, color: Colors.white),
+              const SizedBox(height: 8),
+              _Intro(controller: controller),
+            ],
           ),
+          children: [
+            SoftCard(
+              child: codeStep ? _ResetStep(controller: controller) : _IdentifierStep(controller: controller),
+            ),
+          ],
         ),
       );
     });
@@ -77,7 +71,7 @@ class _Intro extends StatelessWidget {
           Text(
             (codeStep ? 'reset_code_heading' : (sms ? 'forgot_phone_heading' : 'forgot_email_heading')).tr,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl, color: AppColors.textPrimary),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl, color: Colors.white),
           ),
           const SizedBox(height: 8),
           Text(
@@ -87,7 +81,7 @@ class _Intro extends StatelessWidget {
                   })
                 : (sms ? 'forgot_phone_desc' : 'forgot_email_desc').tr,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textMuted, height: 1.5),
+            style: const TextStyle(color: Colors.white, height: 1.5),
           ),
         ],
       );

@@ -127,7 +127,7 @@ void main() {
     expect(find.byIcon(Icons.favorite_border_rounded), findsOneWidget);
     expect(repo.adds, 0);
 
-    await tester.tap(find.text('cancel'));
+    await tester.tap(find.text('later'));
     await tester.pumpAndSettle();
   });
 

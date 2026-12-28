@@ -5,17 +5,22 @@ part of '../design_system.dart';
 ///
 /// [onDark] فوق تدرّج الهوية: نص أبيض على خلفية بيضاء شفافة.
 class InstructorPlaceholder extends StatelessWidget {
-  const InstructorPlaceholder({super.key, required this.name, this.onDark = false});
+  const InstructorPlaceholder({super.key, required this.name, this.onDark = false, this.color});
 
   final String? name;
   final bool onDark;
 
+  /// لون مادة المدرّس؛ null = بنفسجي التطبيق.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     final initials = instructorInitials(name);
-    final foreground = onDark ? Colors.white : AppColors.primaryInk;
+    final foreground = onDark ? Colors.white : color ?? AppColors.primaryInk;
     return ColoredBox(
-      color: onDark ? Colors.white.withValues(alpha: 0.16) : AppColors.primary.withValues(alpha: 0.08),
+      color: onDark
+          ? Colors.white.withValues(alpha: 0.16)
+          : (color ?? AppColors.primary).withValues(alpha: color == null ? 0.08 : 0.1),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final side = math.min(constraints.maxWidth, constraints.maxHeight);

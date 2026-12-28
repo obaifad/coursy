@@ -85,7 +85,17 @@ class ApiClient extends GetxService {
 
     setupDioAdapter(dio);
 
-    // أولاً: الطلب ينتظر دوره قبل أي شيء آخر، ويحرّر مكانه قبل أن تعالج البقية رده.
+    // رمز الإلغاء قبل الحدّ: عليه يعرف الحدّ أن الطلب أُلغي فيحرّر مكانه.
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          // لا نستبدل cancelToken مخصّصاً (مثل جلب كل صفحات pagination).
+          if (options.method.toUpperCase() == 'GET') options.cancelToken ??= _readCancelToken;
+          handler.next(options);
+        },
+      ),
+    );
+    // ثم الطلب ينتظر دوره قبل أي شيء آخر، ويحرّر مكانه قبل أن تعالج البقية رده.
     dio.interceptors.add(RequestLimitInterceptor(limiter));
     dio.interceptors.add(
       InterceptorsWrapper(
@@ -113,8 +123,6 @@ class ApiClient extends GetxService {
           if (options.method.toUpperCase() == 'GET') {
             options.queryParameters = Map<String, dynamic>.from(options.queryParameters);
             options.queryParameters['lang'] = lang;
-            // لا نستبدل cancelToken مخصّصاً (مثل جلب كل صفحات pagination).
-            options.cancelToken ??= _readCancelToken;
           }
 
           final token = _tokenStorage.token;

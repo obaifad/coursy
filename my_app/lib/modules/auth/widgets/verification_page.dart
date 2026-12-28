@@ -6,6 +6,7 @@ import '../../../core/responsive/responsive.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
 import '../../../theme/app_system_ui.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/design_system.dart';
 import 'verification_orbit.dart';
 
@@ -191,23 +192,8 @@ class VerificationResend {
 }
 
 /// يسأل قبل الخروج من الحساب ثم ينفّذه.
-Future<void> confirmVerificationLogout(BuildContext context, VoidCallback? onLogout) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text('logout_confirm_title'.tr),
-      content: Text('logout_confirm_message'.tr),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('cancel'.tr)),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-          child: Text('logout'.tr),
-        ),
-      ],
-    ),
-  );
-  if (confirmed ?? false) onLogout?.call();
+Future<void> confirmVerificationLogout(VoidCallback? onLogout) async {
+  if (await confirmLogoutDialog()) onLogout?.call();
 }
 
 class _TopBar extends StatelessWidget {
@@ -222,23 +208,9 @@ class _TopBar extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: AppColors.shadowPrimary, blurRadius: 16, offset: Offset(0, 5))],
-          ),
-          child: Material(
-            color: AppColors.card,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: IconButton(
-              tooltip: confirmLogout ? 'logout'.tr : MaterialLocalizations.of(context).backButtonTooltip,
-              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-              onPressed: confirmLogout ? () => confirmVerificationLogout(context, onLeave) : onLeave,
-              // ينعكس تلقائياً في العربية فيشير لليمين.
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.textPrimary),
-            ),
-          ),
+        AppBackButton(
+          tooltip: confirmLogout ? 'logout'.tr : null,
+          onPressed: confirmLogout ? () => confirmVerificationLogout(onLeave) : onLeave,
         ),
         if (step != null)
           Flexible(

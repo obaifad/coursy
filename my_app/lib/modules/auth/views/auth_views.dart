@@ -48,7 +48,6 @@ class LoginView extends GetView<AuthController> {
                       metrics: metrics,
                       title: 'login_welcome_back'.tr,
                       subtitle: 'app_tagline'.tr,
-                      onBack: Navigator.canPop(context) ? Get.back : null,
                     ),
                     child: _LoginFormBody(metrics: metrics),
                   ),
@@ -67,41 +66,12 @@ class _LoginSplitPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        SafeArea(
-          child: AuthSplitLayout(
-            metrics: metrics,
-            heroVariant: AuthSplitHeroVariant.login,
-            bottomInset: MediaQuery.viewInsetsOf(context).bottom,
-            form: _LoginSplitFormBody(metrics: metrics),
-          ),
-        ),
-        const _AuthBackButton(),
-      ],
-    );
-  }
-}
-
-/// زر رجوع يظهر فقط عندما تُفتح الشاشة فوق شاشة أخرى (الضيف يضغط "دخول" من داخل التطبيق).
-class _AuthBackButton extends StatelessWidget {
-  const _AuthBackButton();
-
-  @override
-  Widget build(BuildContext context) {
-    if (!Navigator.canPop(context)) return const SizedBox.shrink();
-    return PositionedDirectional(
-      top: MediaQuery.paddingOf(context).top + 4,
-      start: 8,
-      child: IconButton(
-        onPressed: Get.back,
-        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        icon: const Icon(Icons.arrow_back_rounded),
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.textPrimary,
-          minimumSize: const Size(44, 44),
-        ),
+    return SafeArea(
+      child: AuthSplitLayout(
+        metrics: metrics,
+        heroVariant: AuthSplitHeroVariant.login,
+        bottomInset: MediaQuery.viewInsetsOf(context).bottom,
+        form: _LoginSplitFormBody(metrics: metrics),
       ),
     );
   }
@@ -206,7 +176,7 @@ class _LoginFormBody extends GetView<AuthController> {
             label: 'guest_visit_short'.tr,
             primaryText: true,
             compact: true,
-            onPressed: AppNavigation.enterAsGuest,
+            onPressed: AppNavigation.leaveAuthAsGuest,
           ),
           second: RegisterGhostButton(
             label: 'register_short'.tr,

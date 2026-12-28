@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
-
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,10 +9,6 @@ import '../network/api_client.dart';
 import '../services/push_notification_service.dart';
 import 'locale_refresh.dart';
 import 'locale_request_guard.dart';
-import '../../widgets/app_selection_sheet.dart';
-import '../../widgets/syrian_flag.dart';
-
-import '../../theme/app_fonts.dart';
 
 /// إدارة لغة التطبيق (عربي / إنجليزي) + RTL/LTR + Accept-Language للـ API.
 class LocaleController extends GetxService {
@@ -30,7 +24,6 @@ class LocaleController extends GetxService {
 
   Locale get locale => Locale(code.value);
   bool get isRtl => code.value == 'ar';
-  String get languageLabel => code.value == 'ar' ? 'lang_arabic'.tr : 'lang_english'.tr;
 
   Future<void> init() async {
     _box = GetStorage();
@@ -86,56 +79,5 @@ class LocaleController extends GetxService {
         unawaited(Get.find<PushNotificationService>().syncDeviceTokenIfLoggedIn(force: true));
       }
     }
-  }
-
-  /// ورقة اختيار اللغة بنفس النمط العائم الموحّد لباقي أوراق التطبيق.
-  void showLanguagePicker([BuildContext? context]) {
-    final ctx = context ?? Get.context;
-    if (ctx == null) return;
-    showAppFloatingSheet(
-      context: ctx,
-      builder: (_) => AppFloatingSheetFrame(
-        title: 'choose_language'.tr,
-        titleIcon: Icons.language_rounded,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _LanguageTile(code: 'ar', label: 'lang_arabic'.tr, flag: const SyrianFlag(width: 36)),
-            _LanguageTile(
-              code: 'en',
-              label: 'lang_english'.tr,
-              flag: const Text('🇬🇧', style: TextStyle(fontSize: AppTextSize.display)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LanguageTile extends StatelessWidget {
-  const _LanguageTile({required this.code, required this.label, required this.flag});
-
-  final String code;
-  final String label;
-  final Widget flag;
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = Get.find<LocaleController>();
-    return Obx(() {
-      final selected = locale.code.value == code;
-      return AppSelectableTile(
-        label: label,
-        selected: selected,
-        leading: SizedBox(width: 40, height: 38, child: Center(child: flag)),
-        onTap: () async {
-          HapticFeedback.selectionClick();
-          Navigator.of(context).pop();
-          if (!selected) await locale.setLocale(code);
-        },
-      );
-    });
   }
 }

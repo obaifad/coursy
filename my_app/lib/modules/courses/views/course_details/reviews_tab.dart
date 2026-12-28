@@ -1,8 +1,7 @@
 part of '../course_details_view.dart';
 
 class _ReviewsTab extends StatelessWidget {
-  const _ReviewsTab({required this.item, required this.controller});
-  final CourseModel item;
+  const _ReviewsTab({required this.controller});
   final CourseDetailsController controller;
 
   @override
@@ -94,27 +93,24 @@ class _ReviewsTab extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+          ],
+          _ReviewFormSection(controller: controller),
+          if (reviews.isNotEmpty) ...[
+            const SizedBox(height: 8),
             Text('recent_reviews'.tr, style: AppTypography.sectionTitle()),
             const SizedBox(height: 10),
-            ...reviews
-                .take(8)
-                .map(
-                  (r) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: ReviewCard(
-                      review: r,
-                      onReport: controller.isLoggedIn ? () => ReviewReportFlow.start(context, r) : null,
-                    ),
+            ReviewsListCard(
+              children: [
+                for (final r in reviews.take(8))
+                  ReviewTile(
+                    review: r,
+                    isMine: r.id > 0 && r.id == controller.myReview.value?.id,
+                    onReport: controller.isLoggedIn ? () => ReviewReportFlow.start(context, r) : null,
                   ),
-                ),
-          ] else
-            _SectionCard(
-              title: 'student_reviews'.tr,
-              child: Text('no_reviews_yet'.tr, style: const TextStyle(color: AppColors.textSecondary)),
+              ],
             ),
-          const SizedBox(height: 16),
-          _ReviewFormSection(item: item, controller: controller),
+          ],
         ],
       );
     });
@@ -124,127 +120,46 @@ class _ReviewsTab extends StatelessWidget {
 /// داخل Obx خاص به: Obx الأب يتتبّع التقييمات فقط، فكان الهيكل (أو «غير مسجّل») يبقى بعد انتهاء
 /// التحقق من التسجيل حتى تبديل التبويب.
 class _ReviewFormSection extends StatelessWidget {
-  const _ReviewFormSection({required this.item, required this.controller});
-  final CourseModel item;
+  const _ReviewFormSection({required this.controller});
   final CourseDetailsController controller;
 
   @override
-  Widget build(BuildContext context) => Obx(() => _build(context));
+  Widget build(BuildContext context) => Obx(() {
+    final card = _card();
+    // المسافة هنا لا في الأب: قد لا يكون للزائر بطاقة أصلاً.
+    return card == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 8), child: card);
+  });
 
-  Widget _build(BuildContext context) {
-    if (!controller.isLoggedIn) return const SizedBox.shrink();
-
+  Widget? _card() {
+    final noReviews = controller.reviews.isEmpty;
+    if (!controller.isLoggedIn) {
+      return noReviews ? NoReviewsCard(message: 'review_completed_required'.tr) : null;
+    }
     if (controller.isCheckingEnrollment.value) {
-      return _SectionCard(
-        title: 'add_review'.tr,
-        child: Skeletonizer(
-          enabled: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(height: 14, width: double.infinity, color: AppColors.indicatorFill),
-              const SizedBox(height: 10),
-              Container(height: 80, width: double.infinity, color: AppColors.indicatorFill),
-            ],
-          ),
-        ),
+      return Skeletonizer(
+        enabled: true,
+        child: noReviews
+            ? NoReviewsCard(message: 'review_completed_required'.tr)
+            : ReviewHintCard(message: 'review_completed_required'.tr),
       );
     }
-
     if (!controller.isEnrolled.value) {
-      return _SectionCard(
-        title: 'add_review'.tr,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AppFirstLineIcon(
-              Icons.info_outline_rounded,
-              size: 24,
-              color: AppColors.primary,
-              textStyle: TextStyle(height: 1.4),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                controller.hasCourseEnrollment.value ? 'review_completed_required'.tr : 'review_not_enrolled_hint'.tr,
-                style: const TextStyle(height: 1.4, color: AppColors.textSecondary),
-              ),
-            ),
-          ],
-        ),
-      );
+      final message = controller.hasCourseEnrollment.value
+          ? 'review_completed_required'.tr
+          : 'review_not_enrolled_hint'.tr;
+      return noReviews ? NoReviewsCard(message: message) : ReviewHintCard(message: message);
     }
-
     if (controller.hasSubmittedReview.value) {
-      return _SectionCard(
-        title: 'add_review'.tr,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const AppFirstLineIcon(Icons.verified_rounded, size: 24, color: AppColors.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text('review_once_only'.tr, style: const TextStyle(color: AppColors.textSecondary)),
-            ),
-          ],
-        ),
-      );
+      return ReviewThanksCard(note: 'review_locked_note'.tr, rating: controller.myReview.value?.rating);
     }
-
-    return _SectionCard(
-      title: 'add_review'.tr,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _RatingRow(label: 'rate_course'.tr, rating: controller.courseRating),
-          const SizedBox(height: 12),
-          Obx(
-            () => SizedBox(
-              width: double.infinity,
-              child: RegisterGradientButton(
-                label: 'submit_review'.tr,
-                loading: controller.isSubmittingReview.value,
-                onPressed: controller.isSubmittingReview.value ? null : controller.submitReviews,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RatingRow extends StatelessWidget {
-  const _RatingRow({required this.label, required this.rating});
-  final String label;
-  final RxInt rating;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-        ),
-        Obx(
-          () => Row(
-            children: List.generate(5, (i) {
-              final star = i + 1;
-              return IconButton(
-                tooltip: 'rate_n_of_5'.trParams({'n': '$star'}),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                onPressed: () => rating.value = star,
-                icon: Icon(
-                  star <= rating.value ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: AppColors.ratingStar,
-                  size: 22,
-                ),
-              );
-            }),
-          ),
-        ),
-      ],
+    return RatingPickerCard(
+      question: 'course_rate_question'.tr,
+      rating: controller.courseRating.value,
+      onRating: (star) => controller.courseRating.value = star,
+      submitLabel: 'submit_review'.tr,
+      loading: controller.isSubmittingReview.value,
+      onSubmit: controller.submitReviews,
+      note: 'review_final_note'.tr,
     );
   }
 }

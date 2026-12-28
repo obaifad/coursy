@@ -5,12 +5,13 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../core/locale/locale_rebuild.dart';
 import '../../../core/locale/plural.dart';
 import '../../../core/models/app_models.dart';
-import '../../../modules/auth/widgets/register_form_widgets.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_fonts.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/review_card.dart';
 import '../../../widgets/review_report.dart';
+import '../../../widgets/review_widgets.dart';
 import '../controllers/institutes_controller.dart';
 
 /// تبويب «التقييمات» في صفحة المعهد: الملخّص (المتوسط والعدد من الخادم)، تقييم الطالب أو نموذج
@@ -48,14 +49,22 @@ class InstituteReviewsTab extends StatelessWidget {
                 padding: padding,
                 sliver: SliverList.list(
                   children: [
-                    for (var i = 0; i < 3; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: ReviewCard(review: _skeletonReview),
-                      ),
+                    ReviewsListCard(children: [for (var i = 0; i < 3; i++) ReviewTile(review: _skeletonReview)]),
                   ],
                 ),
               ),
+            ),
+          ],
+        );
+      }
+      // لا تقييمات ولا يستطيع هذا المستخدم التقييم الآن: بطاقة واحدة فيها الخطوة التالية بدل بطاقتين.
+      final canRate = controller.isLoggedIn && institute != null && (institute.canReview || institute.myReview != null);
+      if (reviews.isEmpty && (institute?.reviewsCount ?? 0) <= 0 && !canRate) {
+        return AppNestedTabScrollView(
+          slivers: [
+            SliverPadding(
+              padding: padding,
+              sliver: SliverToBoxAdapter(child: _NoReviewsCard(controller: controller)),
             ),
           ],
         );
@@ -66,22 +75,26 @@ class InstituteReviewsTab extends StatelessWidget {
             padding: padding,
             sliver: SliverList.list(
               children: [
-                _ReviewsSummary(institute: institute, reviews: reviews),
-                const SizedBox(height: 16),
+                if (reviews.isNotEmpty || (institute?.reviewsCount ?? 0) > 0) ...[
+                  _ReviewsSummary(institute: institute, reviews: reviews),
+                  const SizedBox(height: 14),
+                ],
                 _InstituteReviewForm(controller: controller),
                 if (reviews.isNotEmpty) ...[
                   const SizedBox(height: 22),
                   Text('recent_reviews'.tr, style: AppTypography.sectionTitle()),
                   const SizedBox(height: 10),
-                  for (final r in reviews)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: ReviewCard(
-                        review: r,
-                        showCourse: true,
-                        onReport: controller.isLoggedIn ? () => ReviewReportFlow.start(context, r) : null,
-                      ),
-                    ),
+                  ReviewsListCard(
+                    children: [
+                      for (final r in reviews)
+                        ReviewTile(
+                          review: r,
+                          showCourse: true,
+                          isMine: r.id > 0 && r.id == institute?.myReview?.id,
+                          onReport: controller.isLoggedIn ? () => ReviewReportFlow.start(context, r) : null,
+                        ),
+                    ],
+                  ),
                 ],
               ],
             ),
@@ -92,6 +105,36 @@ class InstituteReviewsTab extends StatelessWidget {
   }
 
   static final _skeletonReview = ReviewModel(id: 0, rating: 5, comment: '', studentName: 'اسم الطالب');
+}
+
+/// لا تقييمات بعد: كيف يصير الطالب أول من يقيّم، وزر ينقله إلى الدورات (أو إلى الدخول للزائر).
+class _NoReviewsCard extends StatelessWidget {
+  const _NoReviewsCard({required this.controller});
+  final InstituteDetailsController controller;
+
+  static const int _coursesTab = 1;
+
+  /// Obx خاص بها: الدورات قد تصل بعد فتح التبويب.
+  @override
+  Widget build(BuildContext context) => Obx(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    final guest = !controller.isLoggedIn;
+    final hasCourses = controller.displayedCoursesCount > 0;
+    final action = guest || hasCourses;
+    return NoReviewsCard(
+      message:
+          (guest
+                  ? 'institute_no_reviews_guest'
+                  : hasCourses
+                  ? 'institute_no_reviews_student'
+                  : 'institute_review_not_eligible')
+              .tr,
+      actionLabel: action ? (guest ? 'login' : 'institute_view_courses').tr : null,
+      actionIcon: guest ? Icons.login_rounded : Icons.menu_book_rounded,
+      onAction: guest ? controller.loginToReview : () => DefaultTabController.of(context).animateTo(_coursesTab),
+    );
+  }
 }
 
 class _ReviewsSummary extends StatelessWidget {
@@ -223,10 +266,10 @@ class _InstituteReviewForm extends StatelessWidget {
     if (institute == null) return const SizedBox.shrink();
 
     if (!controller.isLoggedIn) {
-      return _HintCard(
-        title: 'institute_rate_title'.tr,
+      return ReviewHintCard(
         message: 'institute_review_login_hint'.tr,
-        action: TextButton(onPressed: controller.loginToReview, child: Text('login'.tr)),
+        actionLabel: 'login'.tr,
+        onAction: controller.loginToReview,
       );
     }
 
@@ -234,169 +277,42 @@ class _InstituteReviewForm extends StatelessWidget {
     final editing = controller.isEditingReview.value;
 
     if (mine != null && !editing) {
-      final deleting = controller.isDeletingReview.value;
-      return _Card(
+      return MyReviewCard(
         title: 'institute_your_review'.tr,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: List.generate(5, (i) {
-                return Icon(
-                  i < mine.rating ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: AppColors.ratingStar,
-                  size: 22,
-                );
-              }),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: deleting ? null : controller.startEditingReview,
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: Text('institute_review_edit'.tr),
-                ),
-                TextButton.icon(
-                  onPressed: deleting ? null : () => _confirmDelete(context),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.danger, minimumSize: const Size(0, 44)),
-                  icon: deleting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: Text('institute_review_delete'.tr),
-                ),
-              ],
-            ),
-          ],
-        ),
+        rating: mine.rating,
+        editLabel: 'institute_review_edit'.tr,
+        deleteLabel: 'institute_review_delete'.tr,
+        deleting: controller.isDeletingReview.value,
+        onEdit: controller.startEditingReview,
+        onDelete: _confirmDelete,
       );
     }
 
     if (mine == null && !institute.canReview) {
-      return _HintCard(title: 'institute_rate_title'.tr, message: 'institute_review_not_eligible'.tr);
+      return ReviewHintCard(message: 'institute_review_not_eligible'.tr);
     }
 
-    final submitting = controller.isSubmittingReview.value;
-    return _Card(
-      title: editing && mine != null ? 'institute_review_edit_title'.tr : 'institute_rate_title'.tr,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: List.generate(5, (i) {
-              final star = i + 1;
-              return IconButton(
-                tooltip: 'rate_n_of_5'.trParams({'n': '$star'}),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                onPressed: () => controller.reviewRating.value = star,
-                icon: Icon(
-                  star <= controller.reviewRating.value ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: AppColors.ratingStar,
-                  size: 28,
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: RegisterGradientButton(
-              label: editing && mine != null ? 'institute_review_save'.tr : 'submit_review'.tr,
-              loading: submitting,
-              onPressed: submitting ? null : controller.submitReview,
-            ),
-          ),
-          if (editing && mine != null) ...[
-            const SizedBox(height: 4),
-            Center(
-              child: TextButton(
-                onPressed: submitting ? null : controller.cancelEditingReview,
-                child: Text('cancel'.tr),
-              ),
-            ),
-          ],
-        ],
-      ),
+    final updating = editing && mine != null;
+    return RatingPickerCard(
+      question: updating ? 'institute_review_edit_title'.tr : 'institute_rate_question'.tr,
+      rating: controller.reviewRating.value,
+      onRating: (star) => controller.reviewRating.value = star,
+      submitLabel: updating ? 'institute_review_save'.tr : 'submit_review'.tr,
+      loading: controller.isSubmittingReview.value,
+      onSubmit: controller.submitReview,
+      onCancel: updating ? controller.cancelEditingReview : null,
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
-        title: Text('institute_review_delete'.tr, style: AppFonts.tajawal(fontWeight: FontWeight.w800)),
-        content: Text('institute_review_delete_confirm'.tr),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('cancel'.tr)),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 46), backgroundColor: AppColors.danger),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text('institute_review_delete'.tr),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete() async {
+    final confirmed = await AppDialog.confirm(
+      icon: Icons.delete_outline_rounded,
+      tone: AppDialogTone.danger,
+      title: 'institute_review_delete_title'.tr,
+      message: 'institute_review_delete_confirm'.tr,
+      confirmLabel: 'institute_review_delete'.tr,
+      cancelLabel: 'dialog_back'.tr,
     );
-    if (confirmed == true) await controller.deleteMyReview();
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return SoftCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: AppTypography.sectionTitle()),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _HintCard extends StatelessWidget {
-  const _HintCard({required this.title, required this.message, this.action});
-  final String title;
-  final String message;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      title: title,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const AppFirstLineIcon(
-                Icons.info_outline_rounded,
-                size: 24,
-                color: AppColors.primary,
-                textStyle: TextStyle(height: 1.4),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(message, style: const TextStyle(height: 1.4, color: AppColors.textSecondary)),
-              ),
-            ],
-          ),
-          if (action != null) Align(alignment: AlignmentDirectional.centerEnd, child: action),
-        ],
-      ),
-    );
+    if (confirmed) await controller.deleteMyReview();
   }
 }

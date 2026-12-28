@@ -24,6 +24,21 @@ class ScheduleModel {
   }
 
   String get display => '${JsonHelpers.weekdayLabel(dayOfWeek)} · $startTime - $endTime';
+
+  static const _week = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+
+  /// أيام الدوام من السبت إلى الجمعة ثم حسب الساعة: السيرفر يرسلها من الأحدث إضافةً إلى الأقدم.
+  static List<ScheduleModel> inWeekOrder(Iterable<ScheduleModel> schedules) {
+    int day(ScheduleModel s) {
+      final i = _week.indexOf(s.dayOfWeek.trim().toLowerCase());
+      return i < 0 ? _week.length : i;
+    }
+
+    return schedules.toList()..sort((a, b) {
+      final byDay = day(a).compareTo(day(b));
+      return byDay != 0 ? byDay : a.startTime.compareTo(b.startTime);
+    });
+  }
 }
 
 class CourseModel {

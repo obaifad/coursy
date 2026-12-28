@@ -417,7 +417,7 @@ void main() {
     }
   });
 
-  testWidgets('the small row card (search, institute, instructor) shows the subject, not the poster', (tester) async {
+  testWidgets('the list card (search, institute, instructor) shows the subject, not the poster', (tester) async {
     final course = CourseModel.fromJson({
       'id': 1,
       'title_ar': 'كامل المواد - مكثفة الصف التاسع',
@@ -426,7 +426,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: CourseRowCard(course: course)),
+        home: Scaffold(body: CourseListCard(course: course)),
       ),
     );
     expect(tester.widget<CourseSubjectTile>(find.byType(CourseSubjectTile)).subject, CourseSubject.all);

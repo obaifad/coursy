@@ -1,155 +1,131 @@
 part of '../course_details_view.dart';
 
-class _AttributeBadges extends StatelessWidget {
-  const _AttributeBadges({required this.item});
+/// بطاقة «تفاصيل الدورة»: موعد البدء، والجلسات وطولها، ثم طريقة الدوام والمستوى واللغة، والشهادة والدفعة المقدّمة إن
+/// وُجدتا. ما لا نعرفه لا يظهر. عدد الطلاب والمقاعد في بطاقة السعة وحدها.
+class _CourseFactsCard extends StatelessWidget {
+  const _CourseFactsCard({required this.item});
   final CourseModel item;
 
-  @override
-  Widget build(BuildContext context) {
-    final badges = <Widget>[
-      // التصنيف يظهر فوق العنوان في الرأس — لا يتكرر هنا.
-      if (item.language != null && item.language!.isNotEmpty)
-        _DetailBadge(
-          icon: Icons.language_rounded,
-          label: courseLanguageLabel(item.language!, locale: Get.locale?.languageCode ?? 'ar'),
+  List<_CourseFact> get _facts {
+    final start = JsonHelpers.tryParseDateOnly(item.startDate);
+    final now = DateTime.now();
+    final sessions = item.sessionsCount ?? 0;
+    final hours = item.durationHours ?? 0;
+    final length = courseSessionLength(hours: hours, sessions: sessions);
+    final language = item.language?.trim() ?? '';
+    final mode = item.studyType?.trim() ?? '';
+    return [
+      if (start != null)
+        (
+          icon: Icons.event_rounded,
+          label:
+              (item.isSingleDay
+                      ? 'course_session_date'
+                      : start.isBefore(DateTime(now.year, now.month, now.day))
+                      ? 'course_started_short'
+                      : 'course_starts_short')
+                  .tr,
+          value: JsonHelpers.formatFullDate(item.startDate),
         ),
-      if (item.requiresAdvancePayment) _DetailBadge(icon: Icons.payments_outlined, label: 'course_advance_payment'.tr),
+      if (sessions > 0)
+        (icon: Icons.event_note_rounded, label: 'course_sessions_label'.tr, value: pluralTr('sessions_unit', sessions)),
+      if (length != null)
+        (icon: Icons.schedule_rounded, label: 'course_session_length_label'.tr, value: length)
+      else if (hours > 0)
+        (icon: Icons.schedule_rounded, label: 'course_hours_label'.tr, value: pluralTr('hours_unit', hours)),
+      if (mode.isNotEmpty)
+        (
+          icon: item.isOnline ? Icons.wifi_rounded : Icons.storefront_rounded,
+          label: 'course_mode_label'.tr,
+          value: mode,
+        ),
+      if ((item.levelCode ?? '').trim().isNotEmpty)
+        (icon: Icons.bar_chart_rounded, label: 'course_level_label'.tr, value: item.level),
+      if (language.isNotEmpty)
+        (
+          icon: Icons.language_rounded,
+          label: 'course_language_short'.tr,
+          value: courseLanguageLabel(language, locale: Get.locale?.languageCode ?? 'ar'),
+        ),
+      if (item.certificateAvailable)
+        (icon: Icons.verified_rounded, label: 'course_certificate_label'.tr, value: 'course_certificate_yes'.tr),
+      if (item.requiresAdvancePayment)
+        (icon: Icons.payments_outlined, label: 'course_payment_label'.tr, value: 'course_advance_payment'.tr),
     ];
-
-    if (badges.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Wrap(spacing: 8, runSpacing: 8, children: badges),
-    );
   }
-}
-
-class _DetailBadge extends StatelessWidget {
-  const _DetailBadge({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: AppColors.indicatorFill, borderRadius: BorderRadius.circular(AppRadius.sm)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppColors.textSecondary),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(fontSize: AppTextSize.xs, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// بطاقة «معلومات سريعة»: ثلاثة عناصر فقط — المستوى، النمط (حضوري/عن بُعد/هجين)، الشهادة. عدد الطلاب
-/// والمقاعد في بطاقة السعة وحدها، فلا يتكرر في الغلاف ولا هنا.
-class _QuickStatsGrid extends StatelessWidget {
-  const _QuickStatsGrid({required this.item});
-  final CourseModel item;
-
-  @override
-  Widget build(BuildContext context) {
-    // لا خانة «—» لمستوى غير محدد، ولا «بدون شهادة» بأيقونة ✕ (معلومة سلبية لا تفيد الطالب).
-    final stats = <_StatItem>[
-      if ((item.levelCode ?? '').trim().isNotEmpty) _StatItem(Icons.bar_chart_rounded, item.level),
-      if (item.studyType != null && item.studyType!.isNotEmpty) _StatItem(Icons.laptop_mac_rounded, item.studyType!),
-      if (item.certificateAvailable) _StatItem(Icons.verified_rounded, 'course_certificate_yes'.tr, highlighted: true),
-    ];
-    if (stats.isEmpty) return const SizedBox.shrink();
-
+    final facts = _facts;
+    if (facts.isEmpty) return const SizedBox.shrink();
+    // شاشة ضيقة أو خط كبير: خانة في كل سطر بدل كسر الكلمات.
+    final columns = MediaQuery.sizeOf(context).width / CourseCardMetrics.textScaleOf(context) >= 320 ? 2 : 1;
     return SoftCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.all(12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('course_stats_title'.tr, style: AppTypography.sectionTitle()),
-          const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero, // الافتراضي يضيف حشوة شريط الحالة العلوية فيظهر فراغ كبير تحت العنوان
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: stats.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              // كل العناصر في صف واحد (٢ أو ٣).
-              crossAxisCount: stats.length,
-              crossAxisSpacing: 6,
-              // أطول عند تكبير الخط: نص طويل يحتاج سطرين.
-              mainAxisExtent: 48 * CourseCardMetrics.textScaleOf(context),
-            ),
-            itemBuilder: (_, i) => _StatTile(stat: stats[i]),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 2),
+            child: Text('course_stats_title'.tr, style: AppTypography.sectionTitle()),
           ),
+          for (var i = 0; i < facts.length; i += columns) ...[
+            const SizedBox(height: 8),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (j, fact) in facts.skip(i).take(columns).indexed) ...[
+                    if (j > 0) const SizedBox(width: 8),
+                    Expanded(child: _CourseFactTile(fact: fact)),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _StatItem {
-  const _StatItem(this.icon, this.label, {this.highlighted = false});
-  final IconData icon;
-  final String label;
-  final bool highlighted;
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.stat});
-  final _StatItem stat;
+class _CourseFactTile extends StatelessWidget {
+  const _CourseFactTile({required this.fact});
+  final _CourseFact fact;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      alignment: AlignmentDirectional.centerStart,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: stat.highlighted ? AppColors.primary.withValues(alpha: 0.1) : AppColors.indicatorFill,
-        borderRadius: BorderRadius.circular(AppRadius.xs),
-      ),
-      child: Row(
-        children: [
-          Icon(stat.icon, size: 15, color: stat.highlighted ? AppColors.primary : AppColors.textSecondary),
-          const SizedBox(width: 6),
-          Expanded(child: LayoutBuilder(builder: (context, constraints) => _label(context, constraints.maxWidth))),
-        ],
-      ),
-    );
-  }
-
-  static const _style = TextStyle(fontWeight: FontWeight.w700, fontSize: AppTextSize.xs, height: 1.15);
-
-  /// سطران عادةً؛ لكن كلمة واحدة أعرض من الخلية («Intermediate» على هاتف 360) كانت تُقسم من منتصفها
-  /// («Intermedi / ate») — فتُصغَّر حتى تتسع كاملة بدل ذلك.
-  Widget _label(BuildContext context, double width) {
-    final style = DefaultTextStyle.of(context).style.merge(_style);
-    final painter = TextPainter(
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    );
-    var widest = 0.0;
-    for (final word in stat.label.split(RegExp(r'\s+'))) {
-      painter
-        ..text = TextSpan(text: word, style: style)
-        ..layout();
-      if (painter.width > widest) widest = painter.width;
-    }
-    painter.dispose();
-    if (widest <= width) {
-      return ClippedText(stat.label, maxLines: 2, style: _style);
-    }
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(stat.label, maxLines: 1, style: _style),
+    return DecoratedBox(
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(AppRadius.sm)),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Row(
+          children: [
+            Icon(fact.icon, size: 20, color: AppColors.primaryInk),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fact.label,
+                    style: AppFonts.tajawal(fontSize: AppTextSize.xs, height: 1.3, color: AppColors.textSecondary),
+                  ),
+                  Text(
+                    fact.value,
+                    style: AppFonts.tajawal(
+                      fontSize: AppTextSize.sm,
+                      fontWeight: FontWeight.w800,
+                      height: 1.4,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -212,163 +188,6 @@ class _SeatsProgressCard extends StatelessWidget {
   }
 }
 
-class _CourseDateTimeline extends StatelessWidget {
-  const _CourseDateTimeline({required this.item});
-  final CourseModel item;
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = <_TimelineStep>[
-      if (item.registrationDeadline != null)
-        _TimelineStep(
-          icon: Icons.hourglass_bottom_rounded,
-          title: 'course_registration_deadline'.tr,
-          date: JsonHelpers.formatFullDate(item.registrationDeadline),
-        ),
-      // جلسة يوم واحد: سطر «تاريخ الجلسة» بدل بدء وانتهاء بنفس التاريخ.
-      if (item.isSingleDay)
-        _TimelineStep(
-          icon: Icons.event_rounded,
-          title: 'course_session_date'.tr,
-          date: JsonHelpers.formatFullDate(item.startDate),
-        )
-      else ...[
-        if (item.startDate != null)
-          _TimelineStep(
-            icon: Icons.play_circle_outline_rounded,
-            title: 'course_start_date'.tr,
-            date: JsonHelpers.formatFullDate(item.startDate),
-          ),
-        if (item.endDate != null)
-          _TimelineStep(
-            icon: Icons.flag_rounded,
-            title: 'course_end_date'.tr,
-            date: JsonHelpers.formatFullDate(item.endDate),
-          ),
-      ],
-    ];
-
-    // المدة وعدد الجلسات بجانب التواريخ (كانا في بطاقة المعلومات السريعة).
-    final totals = <_StatItem>[
-      if (item.durationHours != null && item.durationHours! > 0)
-        _StatItem(Icons.schedule_rounded, pluralTr('hours_unit', item.durationHours!)),
-      if (item.sessionsCount != null && item.sessionsCount! > 0)
-        _StatItem(Icons.event_note_rounded, pluralTr('sessions_unit', item.sessionsCount!)),
-    ];
-
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('course_dates_title'.tr, style: AppTypography.sectionTitle()),
-          const SizedBox(height: 16),
-          ...List.generate(steps.length, (i) {
-            final step = steps[i];
-            final isLast = i == steps.length - 1;
-            return _TimelineRow(step: step, showLine: !isLast);
-          }),
-          if (totals.isNotEmpty) ...[
-            if (steps.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Divider(height: 1, color: AppColors.primary.withValues(alpha: 0.12)),
-              const SizedBox(height: 14),
-            ],
-            Wrap(spacing: 8, runSpacing: 8, children: [for (final t in totals) _DurationChip(stat: t)]),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _DurationChip extends StatelessWidget {
-  const _DurationChip({required this.stat});
-  final _StatItem stat;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.indicatorFill, borderRadius: BorderRadius.circular(AppRadius.sm)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(stat.icon, size: 16, color: AppColors.primary),
-            const SizedBox(width: 6),
-            Text(
-              stat.label,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppTextSize.sm),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TimelineStep {
-  const _TimelineStep({required this.icon, required this.title, required this.date});
-  final IconData icon;
-  final String title;
-  final String date;
-}
-
-class _TimelineRow extends StatelessWidget {
-  const _TimelineRow({required this.step, required this.showLine});
-  final _TimelineStep step;
-  final bool showLine;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
-                child: Icon(step.icon, size: 18, color: AppColors.primary),
-              ),
-              if (showLine)
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    color: AppColors.primary.withValues(alpha: 0.2),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: showLine ? 20 : 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    step.title,
-                    style: const TextStyle(color: AppColors.textSecondary, fontSize: AppTextSize.xs),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    step.date,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.lg),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _CourseHeroImage extends StatelessWidget {
   const _CourseHeroImage({required this.imagePath});
   final String? imagePath;
@@ -422,59 +241,10 @@ class _CourseHeroImage extends StatelessWidget {
   }
 }
 
-bool _hasTimelineDates(CourseModel item) {
-  return item.registrationDeadline != null ||
-      item.startDate != null ||
-      item.endDate != null ||
-      (item.durationHours ?? 0) > 0 ||
-      (item.sessionsCount ?? 0) > 0;
-}
-
-/// زر الرجوع فوق الغلاف: دائرة بيضاء بظل خفيف، مثل زر المفضلة المقابل له.
-class _HeroBackButton extends StatelessWidget {
-  const _HeroBackButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final label = MaterialLocalizations.of(context).backButtonTooltip;
-    return Center(
-      child: Semantics(
-        button: true,
-        label: label,
-        excludeSemantics: true,
-        child: Tooltip(
-          message: label,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).maybePop(),
-            child: SizedBox.square(
-              dimension: 48,
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.92),
-                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
-                  ),
-                  child: const SizedBox.square(
-                    dimension: 38,
-                    // arrow_back ينعكس مع اتجاه اللغة: → بالعربية.
-                    child: Icon(Icons.arrow_back_rounded, size: 20, color: AppColors.textPrimary),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// الورقة البيضاء تحت الغلاف: التصنيف (ومميّزة)، العنوان، المعهد بشعاره وتوثيقه، ثم التاريخ والوقت ونمط
 /// الدراسة في صف واحد بفواصل رأسية رفيعة. بلا تقييم هنا (له تبويب التقييمات).
 class _CourseHeaderSheet extends StatelessWidget {
-  const _CourseHeaderSheet({required this.item});
+  const _CourseHeaderSheet({super.key, required this.item});
 
   final CourseModel item;
 
