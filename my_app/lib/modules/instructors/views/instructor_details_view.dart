@@ -1,25 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import '../../../theme/app_motion.dart';
 
 import '../../../core/locale/locale_rebuild.dart';
+import '../../../core/locale/plural.dart';
 import '../../../core/models/app_models.dart';
+import '../../../core/storage/token_storage.dart';
+import '../../../core/utils/external_launcher.dart';
+import '../../../core/utils/instructor_subject.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_fonts.dart';
+import '../../../theme/app_motion.dart';
+import '../../../theme/app_system_ui.dart';
 import '../../../widgets/app_skeletons.dart';
 import '../../../widgets/app_widgets.dart';
+import '../../../widgets/clipped_text.dart';
 import '../../../widgets/design_system.dart';
-import '../../../core/storage/token_storage.dart';
+import '../../../widgets/filter_chips.dart';
 import '../../../widgets/review_card.dart';
 import '../../../widgets/review_report.dart';
 import '../controllers/instructor_details_controller.dart';
-import '../../../core/locale/plural.dart';
+import '../widgets/instructor_hero.dart';
+import '../widgets/instructor_institutes_card.dart';
+import '../../../widgets/contact_icons.dart';
 
-import '../../../theme/app_fonts.dart';
-import '../../../core/utils/app_toast.dart';
-import '../../../widgets/clipped_text.dart';
-
+/// صفحة الأستاذ: رأس بلون مادته، ثم كل ما نعرفه عنه في صفحة واحدة بلا تبويبات.
+/// المعلومة الناقصة لا تظهر أصلاً (لا «لا يوجد وصف» ولا أصفار).
 class InstructorDetailsView extends GetView<InstructorDetailsController> {
   const InstructorDetailsView({super.key, required this.controllerTag});
 
@@ -34,318 +40,161 @@ class InstructorDetailsView extends GetView<InstructorDetailsController> {
     return Obx(() {
       final _ = localeRebuildToken;
       final item = controller.instructor.value;
-      if (controller.isLoading.value && item == null) {
-        return const Scaffold(body: AppDetailSkeleton());
-      }
-      // فتح بالمعرّف فقط (إشعار) وفشل الجلب: خطأ مع «إعادة المحاولة» بدل صفحة فارغة.
-      final detailsError = controller.detailsError.value;
-      if (item == null && detailsError != null) {
+      if (item == null) {
+        // فتح بالمعرّف فقط (إشعار) وفشل الجلب: خطأ مع «إعادة المحاولة» بدل صفحة فارغة.
+        final detailsError = controller.detailsError.value;
+        if (controller.isLoading.value || detailsError == null) return const Scaffold(body: AppDetailSkeleton());
         return Scaffold(
           appBar: AppBar(title: ClippedText('instructor_details'.tr)),
           body: AppLoadErrorState(message: detailsError, onRetry: controller.loadDetails),
         );
       }
-
-      final name = item?.name ?? 'instructor_details'.tr;
-
-      return DefaultTabController(
-        length: 4,
-        child: Scaffold(
-          // الشريط أبيض فوق التدرّج البنفسجي وداكن بعد طيّه (كان داكناً فوق البنفسجي فلا يُقرأ).
-          body: AppHeaderSnap(
-            child: CollapsingHeroScope(
-              collapseOffset: () => AppDetailHero.collapseOffset(context, avatarSize: _InstructorHeroAvatar.size),
-              builder: (context, collapsed) => RefreshIndicator(
-                color: AppColors.primary,
-                edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
-                // قوائم التبويبات رأسية داخل PageView أفقي: نقبل كل إشعار رأسي (الأفقي للتبديل بين التبويبات لا يحدّث).
-                notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
-                onRefresh: controller.loadDetails,
-                child: NestedScrollView(
-                  headerSliverBuilder: (context, inner) => [
-                    // الجزء المثبّت (الشريط والتبويبات) يُحسب في كل تبويب ([AppNestedTabScrollView]).
-                    SliverOverlapAbsorber(
-                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-                      sliver: SliverAppBar(
-                        expandedHeight: AppDetailHero.expandedHeight(context, avatarSize: _InstructorHeroAvatar.size),
-                        pinned: true,
-                        backgroundColor: AppColors.surface,
-                        iconTheme: HeroAppBarStyle.icons(collapsed),
-                        actionsIconTheme: HeroAppBarStyle.icons(collapsed),
-                        titleTextStyle: HeroAppBarStyle.title(collapsed),
-                        systemOverlayStyle: HeroAppBarStyle.overlay(collapsed),
-                        // مفضلة المدرّسين غير مدعومة في الخادم (POST /student/favorites يقبل الدورات فقط) — مخفية حتى تُضاف.
-                        // العنوان في الشريط بعد الانطواء فقط؛ وهو مفتوح يعرض الرأس الاسم تحت الصورة.
-                        title: AnimatedOpacity(
-                          opacity: collapsed ? 1 : 0,
-                          duration: AppMotion.fast,
-                          child: ClippedText(name, maxLines: 1),
-                        ),
-                        flexibleSpace: FlexibleSpaceBar(
-                          background: AppDetailHeroContent(
-                            name: name,
-                            background: const Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                DecoratedBox(decoration: BoxDecoration(gradient: AppGradients.primary)),
-                                BrandBannerPattern(),
-                              ],
-                            ),
-                            avatar: _InstructorHeroAvatar(instructor: item),
-                          ),
-                        ),
-                        bottom: PreferredSize(
-                          preferredSize: const Size.fromHeight(60),
-                          child: ColoredBox(
-                            color: AppColors.surface,
-                            child: Builder(
-                              builder: (context) => Padding(
-                                padding: AppTabBarSection.padding,
-                                child: AppSegmentedTabBar(
-                                  controller: DefaultTabController.of(context),
-                                  tabs: [
-                                    Tab(text: 'tab_info'.tr),
-                                    Tab(text: 'tab_courses'.tr),
-                                    Tab(text: 'tab_institutes'.tr),
-                                    Tab(text: 'tab_reviews'.tr),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  body: TabBarView(
-                    children: [
-                      _InstructorInfoTab(instructor: item, controller: controller),
-                      _InstructorCoursesTab(controller: controller),
-                      _InstructorInstitutesTab(instructor: item),
-                      _InstructorReviewsTab(controller: controller),
-                    ],
-                  ),
+      final mobile = item.mobile?.trim() ?? '';
+      return Scaffold(
+        body: CollapsingHeroScope(
+          collapseOffset: () => InstructorHero.nameOffset,
+          builder: (context, collapsed) => RefreshIndicator(
+            color: AppColors.primary,
+            edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
+            onRefresh: controller.loadDetails,
+            child: CustomScrollView(
+              // بلا ارتداد: كان السحب يُظهر فراغاً بين الشريط والرأس.
+              physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+              slivers: [
+                _TopBar(instructor: item, collapsed: collapsed),
+                SliverToBoxAdapter(
+                  child: _HeaderAndCards(instructor: item, controller: controller),
                 ),
-              ),
+                _CoursesSection(instructor: item, controller: controller),
+                _ReviewsSection(controller: controller),
+                SliverToBoxAdapter(child: SizedBox(height: AppLayout.scrollBottomInset(context))),
+              ],
             ),
           ),
         ),
+        bottomNavigationBar: mobile.isEmpty ? null : _ContactBar(mobile: mobile),
       );
     });
   }
 }
 
-class _InstructorHeroAvatar extends StatelessWidget {
-  const _InstructorHeroAvatar({required this.instructor});
+/// زر الرجوع بلون الرأس، ويظهر الاسم فيه بعد مروره تحته.
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.instructor, required this.collapsed});
 
-  final InstructorModel? instructor;
-
-  static const double size = 104;
+  final InstructorModel instructor;
+  final bool collapsed;
 
   @override
   Widget build(BuildContext context) {
-    final url = instructor?.resolvedImageUrl;
-    final fallback = InstructorPlaceholder(name: instructor?.name);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white,
-        border: Border.all(color: Colors.white, width: 4),
-        boxShadow: const [BoxShadow(color: AppColors.shadowPurple, blurRadius: 20, offset: Offset(0, 8))],
-      ),
-      child: ClipOval(
-        child: url != null ? AppNetworkImage(url: url, fit: BoxFit.cover, errorWidget: fallback) : fallback,
+    final color = InstructorHero.topColor(instructor.subject);
+    // مفضلة المدرّسين غير مدعومة في الخادم (POST /student/favorites يقبل الدورات فقط) — مخفية حتى تُضاف.
+    return SliverAppBar(
+      pinned: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      backgroundColor: color,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: AppSystemUi.lightIcons,
+      automaticallyImplyLeading: false,
+      leading: (ModalRoute.of(context)?.canPop ?? false) ? const Center(child: AppBackButton()) : null,
+      title: ExcludeSemantics(
+        excluding: !collapsed,
+        child: AnimatedOpacity(
+          opacity: collapsed ? 1 : 0,
+          duration: AppMotion.fast,
+          child: ClippedText(
+            instructor.name,
+            maxLines: 1,
+            style: AppFonts.tajawal(fontSize: AppTextSize.xl, fontWeight: FontWeight.w800, color: Colors.white),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _InstructorInfoTab extends StatelessWidget {
-  const _InstructorInfoTab({required this.instructor, required this.controller});
+/// الرأس وما تحته في عنصر واحد: خلفية الرأس تنزل خلف أول بطاقة.
+class _HeaderAndCards extends StatelessWidget {
+  const _HeaderAndCards({required this.instructor, required this.controller});
 
-  final InstructorModel? instructor;
+  final InstructorModel instructor;
   final InstructorDetailsController controller;
+
+  static const double _overlap = 32;
 
   @override
   Widget build(BuildContext context) {
-    if (instructor == null) {
-      return AppNestedTabScrollView(
-        slivers: [AppEmptyState.sliver(message: 'no_description'.tr, icon: Icons.info_outline_rounded)],
-      );
-    }
-
-    return AppNestedTabScrollView(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, AppLayout.scrollBottomInset(context)),
-          sliver: SliverList.list(
+    final inset = AppLayout.readableInset(context);
+    final bio = instructor.bio?.trim() ?? '';
+    final address = instructor.address?.trim() ?? '';
+    final prices = [
+      if (instructor.hourlyPrice != null) (label: 'hourly_price'.tr, value: instructor.hourlyPrice!),
+      if (instructor.sessionPrice != null) (label: 'session_price'.tr, value: instructor.sessionPrice!),
+    ];
+    final hasInstitutes = instructor.institutes.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Obx هنا لا في الصفحة: CollapsingHeroScope يبني محتواه خارج Obx الصفحة.
+        Obx(() {
+          final reviews = controller.reviews;
+          return InstructorHero(
+            instructor: instructor,
+            coursesCount: controller.totalCourses.value,
+            coursesLoading: controller.isLoadingCourses.value,
+            rating: reviews.isEmpty ? null : controller.averageRating,
+            overlap: prices.isNotEmpty || hasInstitutes ? _overlap : 0,
+          );
+        }),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SoftCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              if (prices.isNotEmpty)
+                Row(
+                  spacing: 10,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            instructor!.name,
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xxl),
-                          ),
-                        ),
-                        if (instructor!.isPrivate)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(AppRadius.full),
-                            ),
-                            child: Text(
-                              'private_instructor_badge'.tr,
-                              style: const TextStyle(
-                                color: AppColors.primaryInk,
-                                fontWeight: FontWeight.w700,
-                                fontSize: AppTextSize.xs,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      instructor!.specializationLabel ?? 'instructor_default'.tr,
-                      style: const TextStyle(color: AppColors.primaryInk, fontWeight: FontWeight.w700),
-                    ),
-                    if (instructor!.experienceYears > 0) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        pluralTr('instructor_experience', instructor!.experienceYears),
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              SoftCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('about_instructor'.tr, style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 10),
-                    Text(
-                      instructor!.bio?.trim().isNotEmpty == true ? instructor!.bio! : 'no_description'.tr,
-                      style: const TextStyle(color: AppColors.textSecondary, height: 1.45),
-                    ),
-                  ],
-                ),
-              ),
-              // Obx هنا لا في الصفحة: CollapsingHeroScope يبني محتواه خارج Obx الصفحة، فكان العدد يبقى 0
-              // حتى أول تمرير. وقبل وصوله (أو إن تعذّر) «—»؛ والصفر المؤكد لا يُعرض، ولا خبرة غير مذكورة.
-              Obx(() {
-                final total = controller.totalCourses.value;
-                final unknown =
-                    total == 0 && (controller.isLoadingCourses.value || controller.coursesError.value != null);
-                final years = instructor!.experienceYears;
-                final showCourses = total > 0 || unknown;
-                if (!showCourses && years <= 0) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Row(
-                    children: [
-                      if (showCourses)
-                        Expanded(
-                          child: _StatChip(label: 'stat_courses'.tr, value: unknown ? '—' : '$total'),
-                        ),
-                      if (showCourses && years > 0) const SizedBox(width: 10),
-                      if (years > 0)
-                        Expanded(
-                          child: _StatChip(
-                            label: 'stat_experience'.tr,
-                            value: pluralTr('instructor_years_short', years),
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              }),
-              if (instructor!.hourlyPrice != null || instructor!.sessionPrice != null) ...[
-                const SizedBox(height: 12),
-                SoftCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('instructor_pricing'.tr, style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 12),
-                      if (instructor!.hourlyPrice != null)
-                        _InfoRow(
-                          icon: Icons.schedule_rounded,
-                          label: 'hourly_price'.tr,
-                          value: instructor!.hourlyPrice!,
-                        ),
-                      if (instructor!.sessionPrice != null) ...[
-                        const SizedBox(height: 10),
-                        _InfoRow(
-                          icon: Icons.event_available_rounded,
-                          label: 'session_price'.tr,
-                          value: instructor!.sessionPrice!,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-              if (instructor!.mobile != null && instructor!.mobile!.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SoftCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('contact_instructor'.tr, style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 12),
-                      _InfoRow(icon: Icons.phone_rounded, label: 'phone'.tr, value: instructor!.mobile!),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () => _copyPhone(instructor!.mobile!),
-                          icon: const Icon(Icons.copy_rounded, size: 18),
-                          label: Text('copy_phone'.tr),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              if (instructor!.address != null && instructor!.address!.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                SoftCard(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const AppFirstLineIcon(
-                        Icons.location_on_rounded,
-                        size: 22,
-                        color: AppColors.primary,
-                        textStyle: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: 8),
+                    for (final price in prices)
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('address'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 4),
-                            Text(
-                              instructor!.address!,
-                              style: const TextStyle(color: AppColors.textSecondary, height: 1.4),
-                            ),
-                          ],
+                        child: _PriceTile(
+                          label: price.label,
+                          value: price.value,
+                          color: InstructorHero.topColor(instructor.subject),
                         ),
                       ),
-                    ],
-                  ),
+                  ],
+                ),
+              if (hasInstitutes) ...[
+                if (prices.isNotEmpty) const SizedBox(height: 12),
+                InstructorInstitutesCard(instructor: instructor, coursesIn: controller.coursesInInstitute),
+              ],
+              if (bio.isNotEmpty) ...[
+                _SectionTitle('about_instructor'.tr),
+                InstructorLinesCard(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Text(
+                        bio,
+                        style: AppFonts.tajawal(fontSize: AppTextSize.md, height: 1.6, color: AppColors.textBody),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (address.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                InstructorLinesCard(
+                  children: [
+                    InstructorLine(
+                      leading: const InstructorLineIcon(Icons.location_on_outlined),
+                      label: 'address'.tr,
+                      value: address,
+                      onTap: () => ExternalLauncher.openMapsQuery(address),
+                    ),
+                  ],
                 ),
               ],
             ],
@@ -354,197 +203,71 @@ class _InstructorInfoTab extends StatelessWidget {
       ],
     );
   }
-
-  void _copyPhone(String phone) {
-    Clipboard.setData(ClipboardData(text: phone));
-    AppToast.show('copied'.tr, 'phone_copied'.tr, kind: ToastKind.success);
-  }
 }
 
-class _InstructorCoursesTab extends StatelessWidget {
-  const _InstructorCoursesTab({required this.controller});
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.badge});
 
-  final InstructorDetailsController controller;
+  final String text;
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      if (controller.isLoadingCourses.value && controller.courses.isEmpty) {
-        // حشوة القائمة الحقيقية نفسها (12 من الأعلى) كي لا تتحرك البطاقات عند وصول البيانات.
-        return AppNestedTabScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          slivers: [
-            AppSliverRowListSkeleton(padding: EdgeInsets.fromLTRB(16, 12, 16, AppLayout.scrollBottomInset(context))),
-          ],
-        );
-      }
-      final error = controller.coursesError.value;
-      if (controller.courses.isEmpty && error != null) {
-        return AppNestedTabScrollView(
-          slivers: [
-            AppEmptyState.sliver(
-              message: error,
-              icon: Icons.cloud_off_outlined,
-              action: FilledButton(onPressed: controller.retryCourses, child: Text('retry'.tr)),
-            ),
-          ],
-        );
-      }
-      if (controller.courses.isEmpty) {
-        return AppNestedTabScrollView(
-          slivers: [AppEmptyState.sliver(message: 'no_courses_for_instructor'.tr, icon: Icons.menu_book_outlined)],
-        );
-      }
-
-      // بطاقة نتائج البحث نفسها ([CourseRowCard]).
-      return AppNestedTabScrollView(
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, AppLayout.scrollBottomInset(context)),
-            sliver: SliverList.separated(
-              itemCount: controller.courses.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (_, i) {
-                final course = controller.courses[i];
-                return CourseRowCard(
-                  course: course,
-                  onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: course),
-                );
-              },
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: AppLoadMoreFooter(
-              hasMore: controller.hasMoreCourses.value,
-              isLoading: controller.isLoadingMoreCourses.value,
-              failed: controller.loadMoreCoursesFailed.value,
-              onLoadMore: controller.loadMoreCourses,
-            ),
-          ),
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 20, 4, 10),
+      child: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Semantics(header: true, child: Text(text, style: AppTypography.sectionTitle())),
+          ?badge,
         ],
-      );
-    });
+      ),
+    );
   }
 }
 
-/// تقييمات دورات المدرّس من `GET /instructors/{id}/reviews` (الأحدث أولاً، مع اسم الدورة).
-class _InstructorReviewsTab extends StatelessWidget {
-  const _InstructorReviewsTab({required this.controller});
+class _PriceTile extends StatelessWidget {
+  const _PriceTile({required this.label, required this.value, required this.color});
 
-  final InstructorDetailsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final reviews = controller.reviews.toList(growable: false);
-      if (controller.isLoadingReviews.value && reviews.isEmpty) {
-        return const AppNestedTabScrollView(
-          physics: NeverScrollableScrollPhysics(),
-          slivers: [AppSliverListSkeleton(itemCount: 3)],
-        );
-      }
-      final reviewsError = controller.reviewsError.value;
-      if (reviews.isEmpty && reviewsError != null) {
-        return AppNestedTabScrollView(
-          slivers: [
-            AppEmptyState.sliver(
-              message: reviewsError,
-              icon: Icons.cloud_off_outlined,
-              action: FilledButton(onPressed: controller.retryReviews, child: Text('retry'.tr)),
-            ),
-          ],
-        );
-      }
-      if (reviews.isEmpty) {
-        return AppNestedTabScrollView(
-          slivers: [AppEmptyState.sliver(message: 'no_instructor_reviews'.tr, icon: Icons.reviews_outlined)],
-        );
-      }
-      final avg = reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
-      return AppNestedTabScrollView(
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, AppLayout.scrollBottomInset(context)),
-            sliver: SliverList.separated(
-              itemCount: reviews.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (_, i) {
-                if (i == 0) {
-                  return Row(
-                    children: [
-                      const Icon(Icons.star_rounded, color: AppColors.ratingStar, size: 22),
-                      const SizedBox(width: 6),
-                      Text(
-                        avg.toStringAsFixed(1),
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        pluralTr('reviews_total', reviews.length),
-                        style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  );
-                }
-                final review = reviews[i - 1];
-                return ReviewCard(
-                  review: review,
-                  showCourse: true,
-                  onReport: Get.find<TokenStorage>().isLoggedIn ? () => ReviewReportFlow.start(context, review) : null,
-                );
-              },
-            ),
-          ),
-        ],
-      );
-    });
-  }
-}
-
-class _InstructorInstitutesTab extends StatelessWidget {
-  const _InstructorInstitutesTab({required this.instructor});
-
-  final InstructorModel? instructor;
+  final String label;
+  final String value;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final institutes = instructor?.institutes ?? const <InstructorInstituteLink>[];
-    if (institutes.isEmpty) {
-      return AppNestedTabScrollView(
-        slivers: [AppEmptyState.sliver(message: 'no_institutes_for_instructor'.tr, icon: Icons.apartment_outlined)],
-      );
-    }
-
-    return AppNestedTabScrollView(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, AppLayout.scrollBottomInset(context)),
-          sliver: SliverList.separated(
-            itemCount: institutes.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (_, i) {
-              final linked = institutes[i];
-              final address = linked.address?.trim() ?? '';
-              // بطاقة تبويب المعاهد نفسها، ببيانات الربط فقط: لا شعار (أيقونة المبنى) ولا عدد دورات (يُخفى).
-              final institute = InstituteModel(
-                id: linked.id,
-                name: linked.name,
-                city: address,
-                rating: linked.rating,
-                coursesCount: 0,
-                description: linked.description,
-                address: linked.address,
-                isVerified: linked.isVerified,
-              );
-              return InstituteListCard(
-                institute: institute,
-                showCoursesCount: false,
-                onTap: () => Get.toNamed(
-                  AppRoutes.instituteDetails,
-                  arguments: institute.copyWith(city: address.isEmpty ? '—' : address),
+    return InstructorLinesCard(
+      children: [
+        MergeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppFonts.tajawal(fontSize: AppTextSize.sm, height: 1.35, color: AppColors.textSecondary),
                 ),
-              );
-            },
+                const SizedBox(height: 2),
+                // ارتفاع ثابت: سعر طويل يصغر خطه، وتبقى البطاقتان متساويتين.
+                SizedBox(
+                  height: MediaQuery.textScalerOf(context).scale(AppTextSize.xl) * 1.35,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      value,
+                      style: AppFonts.tajawal(
+                        fontSize: AppTextSize.xl,
+                        fontWeight: FontWeight.w800,
+                        height: 1.35,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -552,64 +275,301 @@ class _InstructorInstitutesTab extends StatelessWidget {
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.label, required this.value});
+/// الدورات: أول [InstructorDetailsController.previewCourses] ثم «عرض كل الدورات»، وفوقها المعاهد إن كانت
+/// في أكثر من معهد.
+class _CoursesSection extends StatelessWidget {
+  const _CoursesSection({required this.instructor, required this.controller});
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final InstructorModel instructor;
+  final InstructorDetailsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = AppLayout.readableInset(context);
+    final side = EdgeInsets.symmetric(horizontal: inset);
+    return Obx(() {
+      final courses = controller.courses;
+      final title = SliverPadding(
+        padding: side,
+        sliver: SliverToBoxAdapter(
+          child: _SectionTitle(
+            'tab_courses'.tr,
+            badge: controller.totalCourses.value > 0 ? _CountBadge(controller.totalCourses.value) : null,
+          ),
+        ),
+      );
+
+      if (courses.isEmpty) {
+        if (controller.isLoadingCourses.value) {
+          return SliverMainAxisGroup(
+            slivers: [
+              title,
+              AppSliverCourseListSkeleton(itemCount: 3, padding: side),
+            ],
+          );
+        }
+        final error = controller.coursesError.value;
+        if (error != null) {
+          return SliverMainAxisGroup(
+            slivers: [
+              title,
+              SliverToBoxAdapter(
+                child: AppLoadErrorState(message: error, onRetry: controller.retryCourses, compact: true),
+              ),
+            ],
+          );
+        }
+        // لا دورات: القسم لا يظهر، إلا إن كانت الصفحة ستبقى فارغة تماماً تحت الرأس.
+        if (_hasOtherContent) return const SliverToBoxAdapter(child: SizedBox.shrink());
+        return SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 32),
+            child: AppEmptyState(
+              message: 'no_courses_for_instructor'.tr,
+              icon: Icons.menu_book_outlined,
+              compact: true,
+            ),
+          ),
+        );
+      }
+
+      final institutes = controller.courseInstitutes;
+      final filter = controller.courseInstituteId.value;
+      final visible = controller.visibleCourses;
+      return SliverMainAxisGroup(
+        slivers: [
+          title,
+          if (institutes.length > 1)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppLabelChipsRow<int?>(
+                  edgeInset: inset,
+                  selected: filter,
+                  onSelected: controller.selectCourseInstitute,
+                  options: [
+                    (value: null, label: 'filter_all'.tr),
+                    for (final MapEntry(key: id, value: name) in institutes.entries)
+                      (value: id, label: _chipLabel(id, name)),
+                  ],
+                ),
+              ),
+            ),
+          SliverPadding(
+            padding: side,
+            sliver: SliverList.separated(
+              itemCount: visible.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (_, i) => CourseListCard(
+                course: visible[i],
+                onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: visible[i]),
+              ),
+            ),
+          ),
+          if (controller.canShowAllCourses)
+            SliverPadding(
+              padding: side.copyWith(top: 12),
+              sliver: SliverToBoxAdapter(
+                child: _ShowAllButton(
+                  label: 'show_all_courses'.trParams({'count': '${controller.filteredCoursesCount}'}),
+                  onPressed: () => controller.coursesExpanded.value = true,
+                ),
+              ),
+            )
+          else if (controller.hasMoreCourses.value)
+            SliverToBoxAdapter(
+              child: AppLoadMoreFooter(
+                hasMore: true,
+                isLoading: controller.isLoadingMoreCourses.value,
+                failed: controller.loadMoreCoursesFailed.value,
+                onLoadMore: controller.loadMoreCourses,
+              ),
+            ),
+        ],
+      );
+    });
+  }
+
+  bool get _hasOtherContent =>
+      instructor.institutes.isNotEmpty ||
+      (instructor.bio?.trim().isNotEmpty ?? false) ||
+      (instructor.address?.trim().isNotEmpty ?? false) ||
+      instructor.hourlyPrice != null ||
+      instructor.sessionPrice != null ||
+      controller.reviews.isNotEmpty;
+
+  String _chipLabel(int id, String name) {
+    final short = InstructorInstitutesCard.shortName(name);
+    final count = controller.coursesInInstitute(id);
+    return count == null ? short : '$short $count';
+  }
+}
+
+/// تقييمات دورات الأستاذ من `GET /instructors/{id}/reviews` (الأحدث أولاً، مع اسم الدورة). بلا تقييمات لا يظهر.
+class _ReviewsSection extends StatelessWidget {
+  const _ReviewsSection({required this.controller});
+
+  final InstructorDetailsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = EdgeInsets.symmetric(horizontal: AppLayout.readableInset(context));
+    return Obx(() {
+      final reviews = controller.reviews;
+      final error = controller.reviewsError.value;
+      if (reviews.isEmpty && error == null) return const SliverToBoxAdapter(child: SizedBox.shrink());
+      final all = controller.reviewsExpanded.value || reviews.length <= InstructorDetailsController.previewReviews;
+      final shown = all ? reviews.length : InstructorDetailsController.previewReviews;
+      return SliverMainAxisGroup(
+        slivers: [
+          SliverPadding(
+            padding: side,
+            sliver: SliverToBoxAdapter(
+              child: _SectionTitle(
+                'tab_reviews'.tr,
+                badge: reviews.isEmpty
+                    ? null
+                    : _RatingSummary(average: controller.averageRating, count: reviews.length),
+              ),
+            ),
+          ),
+          if (reviews.isEmpty)
+            SliverToBoxAdapter(
+              child: AppLoadErrorState(message: error!, onRetry: controller.retryReviews, compact: true),
+            )
+          else
+            SliverPadding(
+              padding: side,
+              sliver: SliverToBoxAdapter(
+                child: ReviewsListCard(
+                  children: [
+                    for (final review in reviews.take(shown))
+                      ReviewTile(
+                        review: review,
+                        showCourse: true,
+                        onReport: Get.find<TokenStorage>().isLoggedIn
+                            ? () => ReviewReportFlow.start(context, review)
+                            : null,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (!all)
+            SliverPadding(
+              padding: side.copyWith(top: 12),
+              sliver: SliverToBoxAdapter(
+                child: _ShowAllButton(
+                  label: 'show_all_reviews'.trParams({'count': '${reviews.length}'}),
+                  onPressed: () => controller.reviewsExpanded.value = true,
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+class _RatingSummary extends StatelessWidget {
+  const _RatingSummary({required this.average, required this.count});
+
+  final double average;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, color: AppColors.primary, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: AppTextSize.xs),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppTextSize.lg),
-              ),
-            ],
-          ),
+        const Icon(Icons.star_rounded, color: AppColors.ratingStar, size: 20),
+        const SizedBox(width: 4),
+        Text(
+          average.toStringAsFixed(1),
+          style: AppFonts.tajawal(fontSize: AppTextSize.lg, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          pluralTr('reviews_total', count),
+          style: AppFonts.tajawal(fontSize: AppTextSize.sm, color: AppColors.textSecondary),
         ),
       ],
     );
   }
 }
 
-class _StatChip extends StatelessWidget {
-  const _StatChip({required this.label, required this.value});
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count);
 
-  final String label;
-  final String value;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(color: AppColors.indicatorFill, borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: AppTextSize.xl, color: AppColors.primaryInk),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: AppTextSize.xs, color: AppColors.textSecondary),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: BoxDecoration(color: AppColors.indicatorFill, borderRadius: BorderRadius.circular(AppRadius.full)),
+      child: Text(
+        '$count',
+        style: AppFonts.tajawal(fontSize: AppTextSize.sm, fontWeight: FontWeight.w700, color: AppColors.primaryInk),
+      ),
+    );
+  }
+}
+
+class _ShowAllButton extends StatelessWidget {
+  const _ShowAllButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: OutlinedButton(
+      onPressed: onPressed,
+      child: Text(label, textAlign: TextAlign.center),
+    ),
+  );
+}
+
+/// واتساب واتصال، ثابتان أسفل الصفحة — فقط لأستاذ وضع رقمه.
+class _ContactBar extends StatelessWidget {
+  const _ContactBar({required this.mobile});
+
+  final String mobile;
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = AppLayout.readableInset(context);
+    Widget label(Widget icon, String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 8), Text(text)]),
+    );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+        boxShadow: [BoxShadow(color: AppColors.shadowPrimary, blurRadius: 20, offset: Offset(0, -6))],
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(inset, 12, inset, 12 + MediaQuery.viewPaddingOf(context).bottom),
+        child: Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: () => ExternalLauncher.openWhatsApp(mobile),
+                child: label(const WhatsAppIcon(size: 20), 'contact_whatsapp'.tr),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => ExternalLauncher.callOrCopy(mobile),
+                child: label(const CallIcon(size: 20), 'contact_call'.tr),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

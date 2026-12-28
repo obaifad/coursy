@@ -98,56 +98,31 @@ void main() {
 
   group('compact row cards', () {
     List<Widget> rows() => [
-      CourseRowCard(course: sampleCourses().first, onTap: () {}),
+      CourseListCard(course: sampleCourses().first, onTap: () {}),
       InstituteListCard(institute: sampleInstitutes().first, onTap: () {}),
-      PrivateInstructorListCard(instructor: sampleInstructors().first, onTap: () {}),
     ];
 
     for (final locale in ['ar', 'en']) {
-      testWidgets('rows are 118px tall with the thumbnail on the start edge ($locale)', (tester) async {
+      testWidgets('the institute logo is 60px on the start edge ($locale)', (tester) async {
         await _pump(
           tester,
-          ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              for (final row in rows()) ...[row, const SizedBox(height: 12)],
-            ],
-          ),
+          ListView(padding: const EdgeInsets.all(16), children: [rows().last]),
           locale: locale,
         );
         expect(tester.takeException(), isNull);
-
-        final cards = find.byType(AppRowCard);
-        expect(cards, findsNWidgets(3));
-        for (var i = 0; i < 3; i++) {
-          final card = tester.getRect(cards.at(i));
-          expect(card.height, closeTo(AppRowCard.height, 0.5), reason: 'row $i');
-          final thumb = tester.getRect(find.descendant(of: cards.at(i), matching: find.byType(ClipRRect)).first);
-          expect(thumb.width, AppRowCard.thumbSize);
-          if (locale == 'ar') {
-            expect(thumb.right, card.right - AppRowCard.padding);
-          } else {
-            expect(thumb.left, card.left + AppRowCard.padding);
-          }
-        }
+        final card = tester.getRect(find.byType(InstituteListCard));
+        final logo = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(InstituteListCard),
+                matching: find.byWidgetPredicate((w) => w is Container && w.foregroundDecoration != null),
+              )
+              .first,
+        );
+        expect(logo.size, const Size(60, 60));
+        expect(locale == 'ar' ? card.right - logo.right : logo.left - card.left, 12);
       });
     }
-
-    testWidgets('course row: duration and rating on the start side, price on the end side', (tester) async {
-      final course = sampleCourses().first;
-      await _pump(
-        tester,
-        ListView(
-          padding: const EdgeInsets.all(16),
-          children: [CourseRowCard(course: course)],
-        ),
-      );
-      // المدة مختصرة في البطاقة الصفّية («120 س»).
-      final duration = tester.getRect(find.text('${course.durationHours} س'));
-      final price = tester.getRect(find.byType(CoursePriceText));
-      expect((duration.center.dy - price.center.dy).abs(), lessThan(4));
-      expect(price.center.dx, lessThan(duration.center.dx)); // RTL: النهاية يساراً
-    });
 
     testWidgets('rows fit narrow phones and large text without overflow', (tester) async {
       tester.view.physicalSize = const Size(320, 900);

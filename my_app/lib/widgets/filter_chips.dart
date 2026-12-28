@@ -42,6 +42,100 @@ class HorizontalCategoryFilters extends StatelessWidget {
   }
 }
 
+/// صف شرائح يسبقه زر ثابت: الشرائح المسحوبة تختفي عند الزر بتلاشٍ قصير. الصف الأفقي يرسم خارج حدوده (ظلال
+/// البطاقات)، فكانت الشرائح تغطي الزر وهو تحتها يأخذ الضغطة. القص من جهة البداية فقط، والظلال تبقى.
+class ChipsBesideButton extends StatelessWidget {
+  const ChipsBesideButton({super.key, required this.child});
+
+  final Widget child;
+
+  /// بين الزر وأول شريحة، وعرض التلاشي نفسه: فلا يمسّ الشريحة الأولى قبل السحب.
+  static const double gap = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Theme.of(context).scaffoldBackgroundColor;
+    return ClipRect(
+      clipper: _StartEdgeClipper(Directionality.of(context)),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child,
+          PositionedDirectional(
+            start: 0,
+            top: 0,
+            bottom: 0,
+            width: gap,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.centerStart,
+                    end: AlignmentDirectional.centerEnd,
+                    colors: [page, page.withValues(alpha: 0)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StartEdgeClipper extends CustomClipper<Rect> {
+  const _StartEdgeClipper(this.direction);
+
+  final TextDirection direction;
+
+  static const double _shadowRoom = 24;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    direction == TextDirection.ltr ? 0 : -_shadowRoom,
+    -_shadowRoom,
+    size.width + (direction == TextDirection.rtl ? 0 : _shadowRoom),
+    size.height + _shadowRoom,
+  );
+
+  @override
+  bool shouldReclip(_StartEdgeClipper oldClipper) => oldClipper.direction != direction;
+}
+
+/// صف شرائح نصية بسيط، تُختار منها واحدة.
+class AppLabelChipsRow<T> extends StatelessWidget {
+  const AppLabelChipsRow({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    this.edgeInset,
+  });
+
+  final List<({T value, String label})> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+  final double? edgeInset;
+
+  @override
+  Widget build(BuildContext context) => AppHorizontalScrollRow(
+    height: 44,
+    edgeInset: edgeInset,
+    children: [
+      for (final option in options)
+        Semantics(
+          selected: option.value == selected,
+          child: _FilterChip(
+            label: option.label,
+            selected: option.value == selected,
+            onTap: () => onSelected(option.value),
+          ),
+        ),
+    ],
+  );
+}
+
 class InstructorSpecializationFiltersPanel extends StatelessWidget {
   const InstructorSpecializationFiltersPanel({
     super.key,

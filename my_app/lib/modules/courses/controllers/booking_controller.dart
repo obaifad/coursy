@@ -69,7 +69,7 @@ class BookingController extends GetxController {
       // بعد التسجيل فقط يُعرض عنوان شام كاش (التحويل قبل التسجيل يُرفض من الخادم).
       // الدورات الأونلاين لا تُدفع داخل التطبيق: تُدفع للمعهد مباشرة.
       if (!course.isOnline && (course.requiresAdvancePayment || enrollment.canPay)) {
-        unawaited(Get.toNamed(AppRoutes.payment, arguments: enrollment));
+        unawaited(Get.toNamed(AppRoutes.payment, arguments: (enrollment: enrollment, course: course)));
       }
       // بعد بدء الانتقالات: الطلب ينتظر انتهاءها كلها قبل نافذة النظام.
       if (Get.isRegistered<PushNotificationService>()) {

@@ -84,18 +84,20 @@ class _CoursesScrollViewState extends State<_CoursesScrollView> {
                         // التصنيفات، بلا عنوان «التصنيف» ولا صف مستقل. الصف يتبع Directionality فلا يُعكس يدوياً.
                         // مساحة اللمس (48) أوسع من المربع المرئي (44) بـ 2 من كل جهة: الحشوة أقل بـ 2 فيبقى مكانه.
                         Padding(
-                          padding: EdgeInsetsDirectional.only(start: hPad - 2, end: 6),
+                          padding: EdgeInsetsDirectional.only(start: hPad - 2),
                           child: CourseSortButton(selected: c.selectedSort.value, onSelected: c.selectSort),
                         ),
                         Expanded(
                           child: c.categories.isEmpty
                               ? const SizedBox(height: CourseSortButton.size)
-                              : HorizontalCategoryFilters(
-                                  categories: c.categories.toList(growable: false),
-                                  selectedId: c.selectedCategoryId.value,
-                                  onSelected: c.selectCategory,
-                                  // الزر وحشوته يسبقانه: لا حشوة بداية مزدوجة (حشوة النهاية تبقى هامش الصفحة).
-                                  startInset: 0,
+                              : ChipsBesideButton(
+                                  child: HorizontalCategoryFilters(
+                                    categories: c.categories.toList(growable: false),
+                                    selectedId: c.selectedCategoryId.value,
+                                    onSelected: c.selectCategory,
+                                    // الزر يسبقه بهامش الصفحة: الفراغ بينهما فقط (حشوة النهاية تبقى هامش الصفحة).
+                                    startInset: ChipsBesideButton.gap,
+                                  ),
                                 ),
                         ),
                       ],

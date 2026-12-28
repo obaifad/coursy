@@ -97,6 +97,7 @@ class _SearchScrollViewState extends State<_SearchScrollView> {
                     scrollController: _scrollController,
                     // لا شيء يختفي بين الرأس والشريط: يلتصق حين ينطوي الرأس تماماً.
                     pinOffset: () => AppBrandSliverAppBar.collapseDistance(context),
+                    coverAbove: AppBrandSliverAppBar.bottomRadius,
                     child: _SearchControls(controller: controller, edgeInset: hPad, onOpenFilters: _openFilters),
                   ),
                 ),
@@ -132,7 +133,7 @@ class _SearchScrollViewState extends State<_SearchScrollView> {
       );
     }
     if (searching && !hasResults) {
-      return AppSliverRowListSkeleton(padding: padding, itemCount: 4);
+      return AppSliverCourseListSkeleton(padding: padding);
     }
     if (!hasResults) {
       // بلا اتصال: رسالة الخطأ مع «إعادة المحاولة» بدل «لا نتائج».
@@ -442,7 +443,7 @@ class _RecentSearches extends StatelessWidget {
   }
 }
 
-/// تبويبات النطاق (الكل · دورات · معاهد · مدرّبون) بنفس شكل التبويبات المقسّمة في التطبيق
+/// تبويبات النطاق (الكل · دورات · معاهد · مدرّسون) بنفس شكل التبويبات المقسّمة في التطبيق
 /// ([AppSegmentedTabBar]: دوراتي، تفاصيل الدورة، المعاهد)، وبجانب كل تبويب عدد نتائجه من آخر بحث.
 /// تتوزع بالتساوي حين تتسع، وتتمرر أفقياً حين تطول الأعداد.
 class _ScopeTabs extends StatelessWidget {
@@ -465,7 +466,7 @@ class _ScopeTabs extends StatelessWidget {
             return Obx(() {
               final selected = controller.selectedScope.value;
               final counts = Map<SearchScope, int>.of(controller.scopeCounts);
-              // التبويبات الأربعة ظاهرة دائماً: كان «مدرّبون» وعدده خارج الشاشة على هاتف عادي. حين لا يتسع
+              // التبويبات الأربعة ظاهرة دائماً: كان «مدرّسون» وعدده خارج الشاشة على هاتف عادي. حين لا يتسع
               // العرض تُحذف الأيقونات أولاً، ثم الأعداد (مكررة في عناوين الأقسام).
               late List<double> widths;
               late ({bool icons, bool counts}) shown;
@@ -675,6 +676,7 @@ class _InstructorSearchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return PrivateInstructorListCard(
       instructor: instructor,
+      showPrivateBadge: true,
       onTap: () => Get.toNamed(AppRoutes.instructorDetails, arguments: instructor),
     );
   }
@@ -687,7 +689,7 @@ class _CourseSearchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CourseRowCard(
+    return CourseListCard(
       course: course,
       onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: course),
     );

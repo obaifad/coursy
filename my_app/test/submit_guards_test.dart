@@ -9,6 +9,7 @@ import 'package:my_app/core/network/api_client.dart';
 import 'package:my_app/core/network/api_exception.dart';
 import 'package:my_app/modules/courses/controllers/booking_controller.dart';
 import 'package:my_app/modules/profile/controllers/delete_account_controller.dart';
+import 'package:my_app/widgets/app_dialog.dart';
 
 import 'layout/fakes.dart';
 import 'layout/sample_data.dart';
@@ -60,12 +61,12 @@ void main() {
     unawaited(c.deleteAccount());
     unawaited(c.deleteAccount());
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(AppDialog), findsOneWidget);
     expect(c.isDeleting.value, isTrue);
 
-    await tester.tap(find.text('cancel'));
+    await tester.tap(find.text('dialog_back'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(AppDialog), findsNothing);
     expect(c.isDeleting.value, isFalse);
   });
 }

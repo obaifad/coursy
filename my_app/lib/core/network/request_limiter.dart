@@ -55,7 +55,10 @@ class RequestLimitInterceptor extends Interceptor {
       handler.reject(DioException.requestCancelled(requestOptions: options, reason: cancelToken.cancelError?.error));
       return;
     }
-    options.extra[_slotKey] = true;
+    final slot = options.extra[_slotKey] = _Slot(limiter);
+    // خطأ الإلغاء لا يحمل خيارات هذا الطلب دائماً: Dio يضع فيه خيارات آخر طلب استعمل الرمز نفسه (القائمة وصفحتها
+    // التالية، أو كل الطلبات عند تبديل اللغة)، فكانت أماكن البقية تضيع وبعد أربعة منها يتوقف كل تحميل في التطبيق.
+    if (cancelToken != null) unawaited(cancelToken.whenCancel.then((_) => slot.free()));
     handler.next(options);
   }
 
@@ -72,6 +75,21 @@ class RequestLimitInterceptor extends Interceptor {
   }
 
   void _free(RequestOptions options) {
-    if (options.extra.remove(_slotKey) == true) limiter.release();
+    final slot = options.extra.remove(_slotKey);
+    if (slot is _Slot) slot.free();
+  }
+}
+
+/// مكان محجوز لطلب واحد؛ يُحرَّر مرة واحدة مهما تعددت نهاياته (رد، خطأ، إلغاء).
+class _Slot {
+  _Slot(this._limiter);
+
+  final RequestLimiter _limiter;
+  bool _held = true;
+
+  void free() {
+    if (!_held) return;
+    _held = false;
+    _limiter.release();
   }
 }

@@ -26,6 +26,10 @@ class PaymentController extends GetxController with InitialLoadState, SettledLoa
   late final int enrollmentId;
   int? courseId;
 
+  /// الدورة التي يُدفع لها ومعهدها، كما وصلت مع التسجيل (null إن فُتحت الصفحة برقم التسجيل فقط).
+  CourseModel? course;
+  InstituteModel? institute;
+
   final details = Rxn<PaymentDetailsModel>();
   final isLoading = true.obs;
   final errorMessage = RxnString();
@@ -39,12 +43,19 @@ class PaymentController extends GetxController with InitialLoadState, SettledLoa
   @override
   void onInit() {
     super.onInit();
-    final arg = Get.arguments;
+    var arg = Get.arguments;
+    // بعد الحجز مباشرة: التسجيل من ردّ الخادم، والدورة كاملةً من صفحتها.
+    if (arg is ({EnrollmentModel enrollment, CourseModel course})) {
+      course = arg.course;
+      arg = arg.enrollment;
+    }
     if (_forcedEnrollmentId != null) {
       enrollmentId = _forcedEnrollmentId;
     } else if (arg is EnrollmentModel) {
       enrollmentId = arg.id;
       courseId = arg.courseId;
+      course ??= arg.course;
+      institute = arg.institute;
     } else {
       enrollmentId = arg is int ? arg : int.tryParse('$arg') ?? 0;
     }

@@ -61,7 +61,7 @@ void main() {
             padding: EdgeInsets.all(AppLayout.horizontalPage(context)),
             children: [
               for (final course in sampleCourses()) ...[
-                CourseRowCard(course: course, onTap: () {}),
+                CourseListCard(course: course, onTap: () {}),
                 const SizedBox(height: 12),
               ],
             ],

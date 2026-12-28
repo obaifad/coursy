@@ -68,7 +68,7 @@ class EmailVerificationView extends GetView<EmailVerificationController> {
             ? VerificationButton('confirm_code'.tr, c.verify, loading: verifying)
             : VerificationButton('send_otp'.tr, c.sendCode, loading: sending),
         secondary: c.mandatory
-            ? VerificationLink('logout'.tr, () => confirmVerificationLogout(context, c.onLogout))
+            ? VerificationLink('logout'.tr, () => confirmVerificationLogout(c.onLogout))
             : VerificationLink('skip_for_now'.tr, c.leave),
       );
     });

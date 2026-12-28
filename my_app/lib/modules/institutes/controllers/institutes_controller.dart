@@ -236,7 +236,8 @@ class InstituteDetailsController extends GetxController with SettledLoad {
   final reviewsError = RxnString();
 
   /// نموذج تقييم المعهد (نجوم فقط)، ووضع «تعديل» حين يكون للطالب تقييم سابق.
-  final reviewRating = 5.obs;
+  /// النجوم المختارة؛ 0 = لم يختر بعد.
+  final reviewRating = 0.obs;
   final isEditingReview = false.obs;
   final isSubmittingReview = false.obs;
   final isDeletingReview = false.obs;
@@ -305,6 +306,47 @@ class InstituteDetailsController extends GetxController with SettledLoad {
   void onClose() {
     _open.remove(this);
     super.onClose();
+  }
+
+  /// المادة المختارة في تبويب المدرّسين (مفتاحها)؛ null = الكل.
+  final selectedInstructorSubject = RxnString();
+
+  /// مواد مدرّسي المعهد وعدد مدرّسي كل مادة، الأكثر أولاً.
+  List<({String key, String label, int count})> get instructorSubjects {
+    final byKey = <String, ({String key, String label, int count})>{};
+    for (final instructor in instructors) {
+      final key = _subjectKey(instructor);
+      final label = instructor.specializationLabel;
+      if (key == null || label == null) continue;
+      byKey[key] = (key: key, label: label, count: (byKey[key]?.count ?? 0) + 1);
+    }
+    final order = byKey.keys.toList();
+    return byKey.values.toList()..sort((a, b) {
+      final byCount = b.count.compareTo(a.count);
+      return byCount != 0 ? byCount : order.indexOf(a.key).compareTo(order.indexOf(b.key));
+    });
+  }
+
+  /// مادة لم تعد موجودة بعد التحديث = الكل.
+  List<InstructorModel> instructorsOfSubject(String? key) {
+    final shown = key == null ? const <InstructorModel>[] : instructors.where((i) => _subjectKey(i) == key).toList();
+    return shown.isEmpty ? instructors.toList() : shown;
+  }
+
+  /// بالعربية دائماً، فيبقى الاختيار بعد تغيير لغة الواجهة.
+  static String? _subjectKey(InstructorModel instructor) {
+    final key = (instructor.specializationAr ?? instructor.specializationLabel)?.trim();
+    return key == null || key.isEmpty ? null : key;
+  }
+
+  /// عدد دورات كل مدرّس في هذا المعهد (من دوراته المحمّلة).
+  Map<int, int> get coursesCountByInstructor {
+    final counts = <int, int>{};
+    for (final course in courses) {
+      final id = course.instructor?.id;
+      if (id != null) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
   }
 
   int get displayedCoursesCount {
@@ -396,13 +438,13 @@ class InstituteDetailsController extends GetxController with SettledLoad {
 
   void startEditingReview() {
     final mine = institute.value?.myReview;
-    reviewRating.value = mine == null ? 5 : mine.rating.clamp(1, 5);
+    reviewRating.value = mine == null ? 0 : mine.rating.clamp(1, 5);
     isEditingReview.value = true;
   }
 
   void cancelEditingReview() {
     isEditingReview.value = false;
-    reviewRating.value = 5;
+    reviewRating.value = 0;
   }
 
   /// يضيف تقييم الطالب للمعهد أو يعدّله (الخادم يحفظ تقييماً واحداً لكل طالب)، ثم يجلب التفاصيل
@@ -410,6 +452,7 @@ class InstituteDetailsController extends GetxController with SettledLoad {
   Future<void> submitReview() async {
     final current = institute.value;
     if (current == null || instituteId <= 0 || isSubmittingReview.value || isDeletingReview.value) return;
+    if (reviewRating.value < 1) return;
     // القفل قبل أي انتظار: ضغطة ثانية أثناء الإرسال كانت سترسل مرتين.
     isSubmittingReview.value = true;
     try {

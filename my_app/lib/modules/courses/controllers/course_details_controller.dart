@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 
 import '../../../core/data/repositories/course_repository.dart';
 import '../../../core/data/repositories/enrollment_repository.dart';
+import '../../../core/data/repositories/instructor_repository.dart';
 import '../../../core/data/repositories/review_repository.dart';
 import '../../../core/models/app_models.dart';
 import '../../../core/network/api_exception.dart';
@@ -39,6 +40,9 @@ class CourseDetailsController extends GetxController with SettledLoad {
   int? _requestedId;
   final course = Rxn<CourseModel>();
   final schedules = <ScheduleModel>[].obs;
+
+  /// وصل ردّ الخادم عن المواعيد: القائمة الفارغة قبله (أو بعد طلب فاشل) لا تعني أن المعهد لم يحددها.
+  final schedulesLoaded = false.obs;
   final reviews = <ReviewModel>[].obs;
   final isEnrolled = false.obs;
   final hasCourseEnrollment = false.obs;
@@ -49,7 +53,72 @@ class CourseDetailsController extends GetxController with SettledLoad {
   final isCheckingEnrollment = false.obs;
   final isSubmittingReview = false.obs;
 
-  final courseRating = 5.obs;
+  /// النجوم المختارة؛ 0 = لم يختر بعد.
+  final courseRating = 0.obs;
+
+  /// تقييم المستخدم لهذه الدورة إن أرسله.
+  final myReview = Rxn<ReviewModel>();
+
+  /// تبويب المدرّس: ملفه الكامل (الدورة تحمل اسمه بلا مادته) ودوراته. يُجلبان عند فتح التبويب أول مرة.
+  final teacher = Rxn<InstructorModel>();
+  final teacherCourses = <CourseModel>[].obs;
+  final teacherCoursesTotal = 0.obs;
+  final isLoadingTeacher = false.obs;
+  bool _teacherRequested = false;
+
+  /// دوراته عدا المعروضة.
+  List<CourseModel> get otherTeacherCourses =>
+      teacherCourses.where((c) => c.id != course.value?.id).toList(growable: false);
+
+  static const Duration _teacherTtl = Duration(minutes: 10);
+
+  Future<void> loadTeacher({bool force = false}) async {
+    final id = course.value?.instructor?.id ?? 0;
+    if (id <= 0 || isLoadingTeacher.value || (_teacherRequested && !force)) return;
+    _teacherRequested = true;
+    final key = MemoryCache.key('course-teacher', [id]);
+    final cached = MemoryCache.get<_TeacherSnapshot>(key);
+    if (cached != null) {
+      _showTeacher(cached.value);
+      if (!force && cached.isFresh(_teacherTtl)) return;
+    }
+    isLoadingTeacher.value = true;
+    // كلٌّ على حدة: فشل أحدهما لا يخفي الآخر، والاسم ظاهر من بيانات الدورة في كل حال.
+    final repository = Get.find<InstructorRepository>();
+    final (profile, page) = await (
+      _orNull(() => repository.fetchInstructorById(id)),
+      _orNull(() => repository.fetchInstructorCoursesPage(instructorId: id, perPage: 12)),
+    ).wait;
+    isLoadingTeacher.value = false;
+    if (profile != null && page != null) {
+      final snapshot = _TeacherSnapshot(teacher: profile, courses: page.items, total: page.total);
+      MemoryCache.put<_TeacherSnapshot>(key, snapshot);
+      if (!isClosed) _showTeacher(snapshot);
+      return;
+    }
+    // فتح التبويب من جديد يعيد المحاولة.
+    _teacherRequested = false;
+    if (isClosed) return;
+    if (profile != null) teacher.value = profile;
+    if (page != null) {
+      teacherCourses.assignAll(page.items);
+      teacherCoursesTotal.value = page.total;
+    }
+  }
+
+  static Future<T?> _orNull<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _showTeacher(_TeacherSnapshot s) {
+    teacher.value = s.teacher;
+    teacherCourses.assignAll(s.courses);
+    teacherCoursesTotal.value = s.total;
+  }
 
   @override
   void onInit() {
@@ -91,6 +160,7 @@ class CourseDetailsController extends GetxController with SettledLoad {
     loadFailed.value = false;
     course.value = hadSeed ? _mergeCourseDetails(course.value, s.course, hadSeed: true) : s.course;
     schedules.assignAll(s.schedules);
+    schedulesLoaded.value = s.schedulesLoaded;
     reviews.assignAll(s.reviews);
     if (cached.isFresh(_detailsTtl)) {
       // حالة التسجيل والتقييم الخاصان بالمستخدم يُجلبان دائماً.
@@ -107,7 +177,12 @@ class CourseDetailsController extends GetxController with SettledLoad {
     if (current == null) return;
     MemoryCache.put<_CourseSnapshot>(
       MemoryCache.key('course-details', [current.id]),
-      _CourseSnapshot(course: current, schedules: List.of(schedules), reviews: List.of(reviews)),
+      _CourseSnapshot(
+        course: current,
+        schedules: List.of(schedules),
+        schedulesLoaded: schedulesLoaded.value,
+        reviews: List.of(reviews),
+      ),
     );
   }
 
@@ -116,6 +191,7 @@ class CourseDetailsController extends GetxController with SettledLoad {
     final id = _requestedId;
     if (id == null) return;
     await _loadDetails(id, hadSeed: true);
+    if (_teacherRequested) unawaited(loadTeacher(force: true));
     if (_tokenStorage.isLoggedIn) await refreshEnrollment();
   }
 
@@ -170,9 +246,13 @@ class CourseDetailsController extends GetxController with SettledLoad {
     if (!hadSeed) isLoading.value = true;
     try {
       final previous = course.value;
+      var schedulesFailed = false;
       final results = await Future.wait<Object>([
         _courseRepository.fetchCourseById(id),
-        _courseRepository.fetchCourseSchedules(id).catchError((_) => <ScheduleModel>[]),
+        _courseRepository.fetchCourseSchedules(id).catchError((_) {
+          schedulesFailed = true;
+          return <ScheduleModel>[];
+        }),
         _reviewRepository.fetchReviews(courseId: id).catchError((_) => <ReviewModel>[]),
       ]);
 
@@ -182,6 +262,7 @@ class CourseDetailsController extends GetxController with SettledLoad {
 
       course.value = _mergeCourseDetails(previous, details, hadSeed: hadSeed);
       schedules.assignAll(apiSchedules.isNotEmpty ? apiSchedules : details.schedules);
+      schedulesLoaded.value = !schedulesFailed;
       reviews.assignAll(fetchedReviews);
       if (reviews.isNotEmpty && course.value != null) {
         final avg = reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
@@ -255,9 +336,7 @@ class CourseDetailsController extends GetxController with SettledLoad {
     }
     isCheckingEnrollment.value = true;
     try {
-      final list = await _enrollmentRepository.fetchEnrollmentsShared(
-        maxAge: fresh ? Duration.zero : enrollmentMaxAge,
-      );
+      final list = await _enrollmentRepository.fetchEnrollmentsShared(maxAge: fresh ? Duration.zero : enrollmentMaxAge);
       var enrolled = false;
       var canReview = false;
       for (final e in list) {
@@ -288,7 +367,7 @@ class CourseDetailsController extends GetxController with SettledLoad {
 
   Future<void> submitReviews() async {
     final item = course.value;
-    if (item == null || isSubmittingReview.value) return;
+    if (item == null || isSubmittingReview.value || courseRating.value < 1) return;
     // القفل قبل أي انتظار: التحقق من الدخول وصلاحية التقييم قد يطلب الخادم، وضغطة ثانية خلاله
     // كانت ترسل تقييماً ثانياً.
     isSubmittingReview.value = true;
@@ -341,14 +420,17 @@ class CourseDetailsController extends GetxController with SettledLoad {
 
   Future<void> _updateReviewPermission() async {
     if (!_tokenStorage.isLoggedIn) {
+      myReview.value = null;
       hasSubmittedReview.value = false;
       return;
     }
     try {
       // التقييم يخزّن users.id في student_id، لا معرّف ملف الطالب.
       final userId = await _studentIdResolver.resolveUserId();
-      hasSubmittedReview.value = userId != null && reviews.any((review) => review.studentId == userId);
+      myReview.value = userId == null ? null : reviews.firstWhereOrNull((review) => review.studentId == userId);
+      hasSubmittedReview.value = myReview.value != null;
     } catch (_) {
+      myReview.value = null;
       hasSubmittedReview.value = false;
     }
   }
@@ -356,9 +438,24 @@ class CourseDetailsController extends GetxController with SettledLoad {
 
 /// ما يُحفظ لصفحة دورة: الدورة بعد دمج التفاصيل + جداولها + تقييماتها.
 class _CourseSnapshot {
-  _CourseSnapshot({required this.course, required this.schedules, required this.reviews});
+  _CourseSnapshot({
+    required this.course,
+    required this.schedules,
+    required this.schedulesLoaded,
+    required this.reviews,
+  });
 
   final CourseModel course;
   final List<ScheduleModel> schedules;
+  final bool schedulesLoaded;
   final List<ReviewModel> reviews;
+}
+
+/// ملف المدرّس وأول صفحة من دوراته.
+class _TeacherSnapshot {
+  _TeacherSnapshot({required this.teacher, required this.courses, required this.total});
+
+  final InstructorModel teacher;
+  final List<CourseModel> courses;
+  final int total;
 }

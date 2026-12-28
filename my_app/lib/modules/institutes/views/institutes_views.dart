@@ -84,7 +84,7 @@ class InstitutesView extends GetView<InstitutesController> {
                 ),
               ),
             if (controller.isLoading.value && institutes.isEmpty)
-              AppSliverRowListSkeleton(padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24))
+              AppSliverInstituteListSkeleton(padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24))
             else if (institutes.isEmpty && error != null)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -265,7 +265,7 @@ class _InstituteHeaderBarState extends State<_InstituteHeaderBar> {
         // الغلاف مفتّح خلف شريط الحالة دائماً: أيقونات داكنة قبل الطيّ وبعده.
         systemOverlayStyle: AppSystemUi.darkIcons,
         automaticallyImplyLeading: false,
-        leading: (ModalRoute.of(context)?.canPop ?? false) ? _HeaderBackButton(floating: !collapsed) : null,
+        leading: (ModalRoute.of(context)?.canPop ?? false) ? const Center(child: AppBackButton()) : null,
         titleTextStyle: HeroAppBarStyle.title(true),
         // الاسم في الشريط بعد انطواء الغلاف فقط: قبله ظاهر في الورقة.
         title: ExcludeSemantics(
@@ -304,39 +304,6 @@ class _InstituteHeaderBarState extends State<_InstituteHeaderBar> {
         bottom: _tabs,
       );
     });
-  }
-}
-
-/// زر الرجوع: دائرة بيضاء فوق الغلاف ليُقرأ على أي صورة، وعادي بعد طيّه.
-class _HeaderBackButton extends StatelessWidget {
-  const _HeaderBackButton({required this.floating});
-
-  final bool floating;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: AnimatedContainer(
-        duration: AppMotion.fast,
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: floating ? Colors.white : Colors.white.withValues(alpha: 0),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Color.fromRGBO(26, 26, 46, floating ? 0.14 : 0),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: const Material(
-          type: MaterialType.transparency,
-          child: BackButton(color: AppColors.textPrimary),
-        ),
-      ),
-    );
   }
 }
 
@@ -489,7 +456,7 @@ class _CoursesTab extends StatelessWidget {
         // هيكل البطاقات الصفّية بحشوة القائمة نفسها: لا قفزة عند وصول الدورات.
         return AppNestedTabScrollView(
           physics: const NeverScrollableScrollPhysics(),
-          slivers: [AppSliverRowListSkeleton(itemCount: 3, padding: padding)],
+          slivers: [AppSliverCourseListSkeleton(itemCount: 3, padding: padding, showInstitute: false)],
         );
       }
       if (courses.isEmpty) {
@@ -507,8 +474,10 @@ class _CoursesTab extends StatelessWidget {
                 final c = courses[i];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: CourseRowCard(
+                  child: CourseListCard(
                     course: c,
+                    // اسم المعهد في رأس الصفحة نفسها.
+                    showInstitute: false,
                     onTap: () => Get.toNamed(AppRoutes.courseDetails, arguments: c),
                   ),
                 );
@@ -524,6 +493,9 @@ class _CoursesTab extends StatelessWidget {
 class _InstructorsTab extends StatelessWidget {
   const _InstructorsTab({required this.controller});
   final InstituteDetailsController controller;
+
+  /// شريط المواد (44) ومسافته، ناقص فرق حشوة القائمة تحته.
+  static const double _filterHeight = 12 + 44 - 4;
 
   @override
   Widget build(BuildContext context) {
@@ -547,7 +519,11 @@ class _InstructorsTab extends StatelessWidget {
         // بطاقة المدرّس الحقيقية ببيانات وهمية وبحشوة القائمة نفسها: لا قفزة عند وصول المدرّسين.
         return AppNestedTabScrollView(
           physics: const NeverScrollableScrollPhysics(),
-          slivers: [AppSliverInstructorListSkeleton(itemCount: 3, padding: padding)],
+          slivers: [
+            // مكان شريط المواد محجوز.
+            const SliverToBoxAdapter(child: SizedBox(height: _filterHeight)),
+            AppSliverInstructorListSkeleton(itemCount: 5, padding: padding, atInstitute: true),
+          ],
         );
       }
       if (instructors.isEmpty) {
@@ -557,18 +533,39 @@ class _InstructorsTab extends StatelessWidget {
           ],
         );
       }
+      final subjects = controller.instructorSubjects;
+      final selected = controller.selectedInstructorSubject.value;
+      final shown = controller.instructorsOfSubject(selected);
+      final coursesOf = controller.coursesCountByInstructor;
       return AppNestedTabScrollView(
         slivers: [
+          // معهد بمادة واحدة لا يحتاج فلتراً.
+          if (subjects.length > 1)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: AppLabelChipsRow<String?>(
+                  edgeInset: AppLayout.horizontalPage(context),
+                  selected: subjects.any((s) => s.key == selected) ? selected : null,
+                  onSelected: (key) => controller.selectedInstructorSubject.value = key,
+                  options: [
+                    (value: null, label: '${'filter_all'.tr} ${instructors.length}'),
+                    for (final s in subjects) (value: s.key, label: '${s.label} ${s.count}'),
+                  ],
+                ),
+              ),
+            ),
           SliverPadding(
-            padding: padding,
+            padding: subjects.length > 1 ? AppLayout.scrollPadding(context, top: 12) : padding,
             sliver: SliverList.builder(
-              itemCount: instructors.length,
+              itemCount: shown.length,
               itemBuilder: (_, i) {
-                final ins = instructors[i];
+                final ins = shown[i];
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: PrivateInstructorListCard(
                     instructor: ins,
+                    coursesCount: coursesOf[ins.id],
                     onTap: () => Get.toNamed(AppRoutes.instructorDetails, arguments: ins),
                   ),
                 );

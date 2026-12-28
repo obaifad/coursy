@@ -38,25 +38,28 @@ class _Case {
 const _tolerance = 1.0;
 
 final _cases = <_Case>[
-  _Case(AppRoutes.cityDetails, () => {'id': 1, 'name': 'دمشق'}, 'InstituteListCard'),
-  _Case(AppRoutes.privateInstructors, () => null, 'PrivateInstructorListCard'),
+  // اسم المعهد الطويل يأخذ سطرين؛ ارتفاع البطاقة ببيانات عادية في unified_pages_test.
+  _Case(AppRoutes.cityDetails, () => {'id': 1, 'name': 'دمشق'}, 'InstituteListCard', matchSize: false),
+  // بطاقة المدرّس تطول مع الأسماء الطويلة (لا تقصّها)؛ ارتفاعها ببيانات عادية في teacher_lists_and_schedule_test.
+  _Case(AppRoutes.privateInstructors, () => null, 'PrivateInstructorListCard', matchSize: false),
   _Case(
     AppRoutes.instructorSubjectInstructors,
     () => {'key': 'spec:1', 'name': 'رياضيات'},
     'PrivateInstructorListCard',
+    matchSize: false,
   ),
   _Case(AppRoutes.categoryCourses, () => {'id': 3, 'name': 'البرمجة'}, 'CourseListCard'),
-  _Case(AppRoutes.instructorCourses, () => sampleInstructors().first, 'CourseListCard'),
   _Case(AppRoutes.favorites, () => null, 'CourseListCard'),
   _Case(AppRoutes.notifications, () => null, 'NotificationCard', matchSize: false),
-  _Case(AppRoutes.instituteDetails, () => sampleInstitutes().first, 'CourseRowCard', tab: 'tab_courses'),
+  _Case(AppRoutes.instituteDetails, () => sampleInstitutes().first, 'CourseListCard', tab: 'tab_courses'),
   _Case(
     AppRoutes.instituteDetails,
     () => sampleInstitutes().first,
     'PrivateInstructorListCard',
+    matchSize: false,
     tab: 'tab_instructors',
   ),
-  _Case(AppRoutes.instructorDetails, () => sampleInstructors().first, 'CourseRowCard', tab: 'tab_courses'),
+  _Case(AppRoutes.instructorDetails, () => sampleInstructors().first, 'CourseListCard'),
 ];
 
 const _configs = [(360.0, 1.0, 'ar'), (320.0, 1.3, 'en'), (411.0, 1.0, 'en')];
@@ -65,7 +68,6 @@ Finder _byTypeName(String name) => find.byWidgetPredicate((w) => w.runtimeType.t
 
 /// بطاقات الهياكل المرسومة يدوياً في app_skeletons.dart.
 const _skeletonCards = {
-  '_SkeletonRowCard',
   '_SkeletonListTile',
   '_SkeletonAuroraCard',
   '_SkeletonCourseCard',

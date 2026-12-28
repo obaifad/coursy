@@ -12,7 +12,6 @@ import 'package:my_app/core/data/repositories/reference_repository.dart';
 import 'package:my_app/core/models/app_models.dart';
 import 'package:my_app/core/models/paginated_result.dart';
 import 'package:my_app/core/network/api_client.dart';
-import 'package:my_app/modules/courses/controllers/instructor_courses_controller.dart';
 import 'package:my_app/modules/institutes/controllers/city_details_controller.dart';
 import 'package:my_app/modules/instructors/controllers/instructor_subject_instructors_controller.dart';
 import 'package:my_app/modules/profile/controllers/my_courses_controller.dart';
@@ -237,53 +236,6 @@ void main() {
       await first;
       expect(c.institutes.length, 12);
       expect(c.isLoading.value, isFalse);
-    });
-  });
-
-  group('instructor courses', () {
-    late _HeldInstructors repo;
-
-    Future<InstructorCoursesController> open() async {
-      await registerFakes(loggedIn: true, locale: 'ar');
-      repo = _HeldInstructors(Get.find<ApiClient>());
-      replaceFake<InstructorRepository>(repo);
-      Get.routing.args = <String, dynamic>{'id': 9, 'name': 'سامر'};
-      final c = Get.put<InstructorCoursesController>(InstructorCoursesController());
-      await c.loadCourses();
-      expect(c.courses.length, 12);
-      return c;
-    }
-
-    test('a refresh during load-more drops the late page', () async {
-      final c = await open();
-      repo.hold = true;
-      final more = c.loadMore();
-      await settle();
-      final refresh = c.loadCourses();
-      await settle();
-      repo.calls.lastWhere((r) => r.page == 1).reply.complete();
-      await refresh;
-      repo.calls.lastWhere((r) => r.page == 2).reply.complete();
-      await more;
-
-      expect(c.courses.length, 12);
-      expect(c.totalCourses.value, 40);
-      expect(c.isLoadingMore.value, isFalse);
-      repo.hold = false;
-      await c.loadMore();
-      expect(c.courses.map((e) => e.id).toSet().length, 24);
-    });
-
-    test('load-more does not start while a refresh is running', () async {
-      final c = await open();
-      repo.hold = true;
-      final refresh = c.loadCourses();
-      await settle();
-      final before = repo.calls.length;
-      await c.loadMore();
-      expect(repo.calls.length, before);
-      repo.calls.last.reply.complete();
-      await refresh;
     });
   });
 

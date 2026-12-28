@@ -32,6 +32,16 @@ part of '../app_widgets.dart';
   CourseSubject.general => (light: AppColors.primaryLight, dark: AppColors.primaryInk),
 };
 
+/// خلفية رأس بلون المادة: من الغامق إلى أفتح منه قليلاً، ويبقى النص الأبيض مقروءاً فوقها في كل المواد.
+LinearGradient courseSubjectHeaderGradient(CourseSubject subject) {
+  final colors = courseSubjectColors(subject);
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [colors.dark, Color.lerp(colors.dark, colors.light, 0.15)!],
+  );
+}
+
 CourseSubject courseSubject(CourseModel course) =>
     courseSubjectOf(titleAr: course.titleAr, titleEn: course.titleEn, category: course.categoryName);
 
@@ -69,13 +79,28 @@ class CourseSubjectTile extends StatelessWidget {
               const PositionedDirectional(bottom: -28, start: -22, child: _SoftCircle(size: 74, alpha: 0.12)),
               if (subject == CourseSubject.all)
                 const PositionedDirectional(top: 0, bottom: 0, end: 0, width: 3, child: ColoredBox(color: gold)),
-              Center(child: SizedBox(width: 60, height: 60, child: _symbol())),
+              Center(
+                child: CourseSubjectSymbol(subject: subject, category: category),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// رمز المادة الأبيض (60×60): على لوحة الدورة، وباهتاً في رأس صفحة الأستاذ.
+class CourseSubjectSymbol extends StatelessWidget {
+  const CourseSubjectSymbol({super.key, required this.subject, this.category});
+
+  final CourseSubject subject;
+
+  /// لرمز المادة غير المعروفة.
+  final String? category;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 60, height: 60, child: _symbol());
 
   Widget _symbol() {
     Widget icon(IconData data, [Color color = Colors.white]) => Icon(data, size: 46, color: color);
@@ -112,7 +137,7 @@ class CourseSubjectTile extends StatelessWidget {
       CourseSubject.music => icon(Icons.music_note_rounded),
       CourseSubject.sport => icon(Icons.sports_soccer_rounded),
       CourseSubject.skills => icon(Icons.record_voice_over_outlined),
-      CourseSubject.all => icon(Icons.library_books_outlined, gold),
+      CourseSubject.all => icon(Icons.library_books_outlined, CourseSubjectTile.gold),
       CourseSubject.general => icon(courseCategoryIcon(category, rounded: true)),
     };
   }

@@ -12,6 +12,7 @@ import 'package:my_app/modules/auth/controllers/email_verification_controller.da
 import 'package:my_app/modules/auth/views/email_verification_view.dart';
 import 'package:my_app/modules/auth/widgets/verification_orbit.dart';
 import 'package:my_app/modules/auth/widgets/verification_page.dart';
+import 'package:my_app/widgets/app_dialog.dart';
 import 'package:my_app/widgets/otp_code_field.dart';
 
 import 'layout/fakes.dart';
@@ -114,16 +115,16 @@ void main() {
   testWidgets('mandatory: both ways out ask before logging out', (tester) async {
     await open(tester);
     expect(find.text('تخطي الآن'), findsNothing);
-    for (final exit in [find.byIcon(Icons.arrow_back_ios_new_rounded), find.text('تسجيل الخروج')]) {
+    for (final exit in [find.byIcon(Icons.arrow_back_rounded), find.text('تسجيل الخروج')]) {
       await tester.tap(exit);
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('إلغاء'));
+      await tester.tap(find.text('البقاء'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(loggedOut, 0);
     }
-    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)).last);
+    await tester.tap(find.descendant(of: find.byType(AppDialog), matching: find.byType(FilledButton)));
     await tester.pump(const Duration(milliseconds: 400));
     expect(loggedOut, 1);
     await close(tester);

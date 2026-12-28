@@ -257,7 +257,7 @@ class HomeView extends GetView<HomeController> {
                 const SizedBox(height: 10),
                 AppHorizontalListView(
                   resetToken: scrollReset,
-                  // ارتفاع البطاقة العمودية (صورة دائرية، الاسم، التخصص، الخبرة، الزر) مع تكبير الخط.
+                  // ارتفاع البطاقة العمودية (رأس المادة والصورة، الاسم، المادة، الخبرة، السعر) مع تكبير الخط.
                   height: PrivateInstructorMiniCard.railHeight(context),
                   itemCount: privateInstructors.length,
                   itemBuilder: (_, i) {

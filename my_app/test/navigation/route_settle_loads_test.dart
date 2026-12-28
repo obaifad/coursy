@@ -29,7 +29,6 @@ final _cases = <_RouteCase>[
   _RouteCase(AppRoutes.instituteDetails, () => sampleInstitutes().first, ['fetchInstituteById']),
   _RouteCase(AppRoutes.instructorDetails, () => sampleInstructors().first, ['fetchInstructorById']),
   _RouteCase(AppRoutes.categoryCourses, () => {'id': 3, 'name': 'البرمجة'}, ['fetchCoursesPage']),
-  _RouteCase(AppRoutes.instructorCourses, () => sampleInstructors().first, ['fetchInstructorCoursesPage']),
   _RouteCase(AppRoutes.privateInstructors, () => null, ['fetchInstructorsPage', 'fetchInstructorSubjectFilters']),
   _RouteCase(AppRoutes.instructorSubjectInstructors, () => {'key': 'spec:1', 'name': 'رياضيات'}, [
     'fetchInstructorsBySubject',

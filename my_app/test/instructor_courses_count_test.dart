@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:my_app/core/locale/plural.dart';
 import 'package:my_app/modules/instructors/controllers/instructor_details_controller.dart';
 import 'package:my_app/modules/instructors/views/instructor_details_view.dart';
 
@@ -48,27 +49,19 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  String shownCount(WidgetTester tester) {
-    final chip = find.ancestor(
-      of: find.text('stat_courses'.tr, skipOffstage: false),
-      matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_StatChip', skipOffstage: false),
-    );
-    return tester
-        .widgetList<Text>(find.descendant(of: chip, matching: find.byType(Text, skipOffstage: false)))
-        .first
-        .data!;
-  }
+  Finder chip(int count) => find.text(pluralTr('instructor_courses_count', count), skipOffstage: false);
 
   testWidgets('the count appears when the courses arrive, without scrolling', (tester) async {
     await registerFakes(loggedIn: true, locale: 'ar');
     final gate = FakeApi.gate = Completer<void>();
     final c = await open(tester);
-    expect(shownCount(tester), '—', reason: 'not known yet: no false zero');
+    expect(chip(0), findsNothing, reason: 'not known yet: no false zero');
+    expect(chip(sampleCourses().length), findsNothing);
 
     gate.complete();
     await settle(tester);
     expect(c.totalCourses.value, sampleCourses().length);
-    expect(shownCount(tester), '${sampleCourses().length}');
+    expect(chip(sampleCourses().length), findsOneWidget);
     await close(tester);
   });
 
@@ -76,23 +69,23 @@ void main() {
     await registerFakes(loggedIn: true, locale: 'ar');
     FakeApi.failing.add('fetchInstructorCoursesPage');
     final c = await open(tester);
-    expect(shownCount(tester), '—');
+    expect(chip(0), findsNothing);
 
     FakeApi.failing.clear();
     unawaited(c.retryCourses());
     await settle(tester);
-    expect(shownCount(tester), '${sampleCourses().length}');
+    expect(chip(sampleCourses().length), findsOneWidget);
     await close(tester);
   });
 
-  testWidgets('an instructor with no courses: no «0 courses» tile', (tester) async {
+  testWidgets('an instructor with no courses: no «0 courses»', (tester) async {
     await registerFakes(loggedIn: true, locale: 'ar');
     final c = await open(tester);
     c.courses.clear();
     c.totalCourses.value = 0;
     await tester.pump();
-    final chips = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_StatChip', skipOffstage: false);
-    expect(find.descendant(of: chips, matching: find.text('stat_courses'.tr, skipOffstage: false)), findsNothing);
+    expect(chip(0), findsNothing);
+    expect(find.text('tab_courses'.tr, skipOffstage: false), findsNothing);
     await close(tester);
   });
 }

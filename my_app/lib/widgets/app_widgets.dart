@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -18,10 +19,6 @@ import 'design_system.dart'
     show
         AppCorners,
         AppGradients,
-        AppRowCard,
-        AppRowMeta,
-        AppRowMetaLine,
-        AppRowTitle,
         BidiText,
         BrandBannerPattern,
         CourseAuroraSpec,
@@ -39,6 +36,5 @@ part 'app_widgets/course_card.dart';
 part 'app_widgets/course_poster_card.dart';
 part 'app_widgets/course_boarding_card.dart';
 part 'app_widgets/course_aurora_card.dart';
-part 'app_widgets/course_row_card.dart';
 part 'app_widgets/course_list_card.dart';
 part 'app_widgets/course_subject_tile.dart';

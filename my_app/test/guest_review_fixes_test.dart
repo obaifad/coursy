@@ -101,8 +101,9 @@ void main() {
         expect(r.left, greaterThanOrEqualTo(box.left), reason: s.labelKey);
         expect(r.right, lessThanOrEqualTo(box.right), reason: s.labelKey);
       }
-      // مدة الدورة («120 س») كاملة في البطاقة.
-      final hours = 'hours_short'.trParams({'n': '120'});
+      // مدة الدورة كاملة في البطاقة.
+      final hours = pluralTr('hours_unit', 120);
+      expect(find.text(hours), findsWidgets);
       expect(inspectText(tester).where((i) => i.$1 == 'truncated' && i.$2.contains(hours)), isEmpty);
       expect(tester.takeException(), isNull);
       await close(tester);
@@ -155,7 +156,7 @@ void main() {
     });
   }
 
-  testWidgets('course page: the bar title leaves when a shorter tab returns the page to its cover', (tester) async {
+  testWidgets('course page: a shorter tab keeps the tabs pinned and the title in the bar', (tester) async {
     await registerFakes(loggedIn: false, locale: 'ar');
     final c = Get.put(CourseDetailsController(), tag: 'g');
     c.course.value = CourseModel.fromJson({
@@ -181,8 +182,16 @@ void main() {
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(scroll.pixels, lessThan(200), reason: 'the short tab brings the cover back');
+    // كان الموضع يُقصّ إلى طول التبويب القصير: شريط فارغ والعنوان نصف ظاهر تحته.
+    final bar = tester.getRect(find.byType(TabBar));
+    expect(bar.top, lessThan(kToolbarHeight + 60), reason: 'tabs stay right under the bar');
+    expect(barTitle(), 1, reason: 'the title stays in the bar');
+    expect(tester.getRect(find.text('no_instructor_info'.tr)).top, greaterThan(bar.bottom));
+
+    scroll.jumpTo(0);
+    await tester.pump(const Duration(milliseconds: 400));
     expect(barTitle(), 0, reason: 'the title must not stay over the cover');
+    expect(scroll.pixels, 0);
     await close(tester);
   });
 
@@ -194,10 +203,11 @@ void main() {
     c.courses.clear();
     c.totalCourses.value = 0;
     await tester.pump();
-    expect(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_StatChip'), findsNothing);
+    expect(find.text(pluralTr('instructor_courses_count', 0)), findsNothing);
+    expect(find.text(pluralTr('instructor_experience', 0)), findsNothing);
     c.totalCourses.value = 3;
     await tester.pump();
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text(pluralTr('instructor_courses_count', 3)), findsOneWidget);
     await close(tester);
   });
 

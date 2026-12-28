@@ -1,18 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../theme/app_fonts.dart';
 import '../../../core/data/repositories/auth_repository.dart';
 import '../../../core/data/repositories/profile_repository.dart';
 import '../../auth/widgets/change_email_sheet.dart';
 import '../../../core/config/app_flags.dart';
-import '../../../core/locale/locale_controller.dart';
 import '../../../core/locale/locale_rebuild.dart';
-import '../../../core/responsive/responsive.dart';
-import '../../../core/services/push_notification_service.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/session/session_refresh.dart';
@@ -24,14 +19,16 @@ import '../controllers/my_courses_controller.dart';
 import 'my_courses_tab_view.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_fonts.dart';
 
 import '../../../modules/auth/widgets/register_form_widgets.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/profile_avatar.dart';
 import '../controllers/profile_controller.dart';
-import '../../../widgets/clipped_text.dart';
 
 export 'edit_profile_view.dart';
+export 'settings_view.dart';
 
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
@@ -257,7 +254,7 @@ class ProfileView extends StatelessWidget {
                     icon: Icons.logout_rounded,
                     destructive: true,
                     trailing: const SizedBox.shrink(),
-                    onTap: () => _confirmAndLogout(context),
+                    onTap: () => _confirmAndLogout(),
                   ),
                 ],
               );
@@ -294,23 +291,8 @@ Future<void> _changeEmail(BuildContext context, {bool adding = false}) async {
   }
 }
 
-Future<void> _confirmAndLogout(BuildContext context) async {
-  final confirmed = await Get.dialog<bool>(
-    AlertDialog(
-      title: Text('logout_confirm_title'.tr),
-      content: Text('logout_confirm_message'.tr),
-      actions: [
-        TextButton(onPressed: () => Get.back(result: false), child: Text('cancel'.tr)),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(96, 46)),
-          onPressed: () => Get.back(result: true),
-          child: Text('confirm'.tr),
-        ),
-      ],
-    ),
-    barrierDismissible: false,
-  );
-  if (confirmed != true) return;
+Future<void> _confirmAndLogout() async {
+  if (!await confirmLogoutDialog()) return;
   // فشل أي خطوة تنظيف لا يمنع الخروج: كان يُبقي التوكن محفوظاً والمستخدم في حسابه.
   try {
     await SessionRefresh.onLogout();
@@ -331,167 +313,5 @@ class MyCoursesView extends GetView<MyCoursesController> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(body: MyCoursesTabView());
-  }
-}
-
-class SettingsView extends GetView<LocaleController> {
-  const SettingsView({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final _ = localeRebuildToken;
-      return Scaffold(
-        appBar: AppBar(title: ClippedText('settings'.tr)),
-        body: AppMaxWidth(
-          child: ListView(
-            // آخر صف («حذف الحساب») لا يختفي خلف شريط التنقّل (Android 15+ يرسم التطبيق حتى حافة الشاشة).
-            padding: EdgeInsets.fromLTRB(16, 16, 16, AppLayout.scrollBottomInset(context)),
-            children: [
-              SoftCard(
-                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-                child: Column(
-                  children: [
-                    const AppLogo(height: 52, alignment: Alignment.center),
-                    const SizedBox(height: 10),
-                    Text('app_tagline'.tr, style: AppTypography.pageSubtitle(), textAlign: TextAlign.center),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              SoftCard(
-                child: kIsWeb
-                    ? SwitchListTile(
-                        value: false,
-                        onChanged: null,
-                        title: Text('notifications_setting'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('notifications_web_unavailable'.tr),
-                      )
-                    : Obx(() {
-                        final push = Get.find<PushNotificationService>();
-                        final enabled = push.notificationsEnabled.value;
-                        final permitted = push.notificationsPermissionGranted.value;
-                        String subtitle;
-                        if (!enabled) {
-                          subtitle = 'notifications_setting_off'.tr;
-                        } else if (!permitted) {
-                          subtitle = 'notifications_permission_denied'.tr;
-                        } else {
-                          subtitle = 'notifications_setting_on'.tr;
-                        }
-                        return SwitchListTile(
-                          value: enabled && permitted,
-                          onChanged: push.isToggling.value ? null : push.setNotificationsEnabled,
-                          title: Text('notifications_setting'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          subtitle: Text(subtitle),
-                        );
-                      }),
-              ),
-              const SizedBox(height: 12),
-              SoftCard(
-                child: Column(
-                  children: [
-                    Obx(
-                      () => ListTile(
-                        leading: const Icon(Icons.language_rounded, color: AppColors.primary),
-                        title: Text('language'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        trailing: Text(
-                          controller.languageLabel,
-                          style: const TextStyle(color: AppColors.textSecondary),
-                        ),
-                        onTap: () => controller.showLanguagePicker(context),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.primary),
-                      title: Text('privacy_policy'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.textSecondary),
-                      onTap: () => ExternalLauncher.openWebPage(ApiConfig.privacyUrl(controller.code.value)),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.description_outlined, color: AppColors.primary),
-                      title: Text('terms_of_use'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.textSecondary),
-                      onTap: () => ExternalLauncher.openWebPage(ApiConfig.termsUrl(controller.code.value)),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.support_agent_rounded, color: AppColors.primary),
-                      title: Text('contact_us'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      trailing: const Icon(Icons.open_in_new_rounded, size: 18, color: AppColors.textSecondary),
-                      onTap: () => ExternalLauncher.openWebPage(ApiConfig.contactUrl),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.info_outline_rounded, color: AppColors.primary),
-                      title: Text('about_app'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      onTap: () =>
-                          Get.to(() => _SettingsDocumentView(title: 'about_app'.tr, body: 'about_app_body'.tr)),
-                    ),
-                  ],
-                ),
-              ),
-              if (Get.find<TokenStorage>().isLoggedIn) ...[
-                const SizedBox(height: 12),
-                SoftCard(
-                  padding: EdgeInsets.zero,
-                  child: ListTile(
-                    shape: SoftCard.shape,
-                    leading: const Icon(Icons.lock_reset_rounded, color: AppColors.primary),
-                    title: Text('change_password'.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
-                    onTap: () => Get.toNamed(AppRoutes.changePassword),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SoftCard(
-                  padding: EdgeInsets.zero,
-                  child: ListTile(
-                    shape: SoftCard.shape,
-                    leading: const Icon(Icons.delete_forever_rounded, color: AppColors.danger),
-                    title: Text(
-                      'delete_account'.tr,
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.danger),
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary),
-                    onTap: () => Get.toNamed(AppRoutes.deleteAccount),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    });
-  }
-}
-
-class _SettingsDocumentView extends StatelessWidget {
-  const _SettingsDocumentView({required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: ClippedText(title)),
-      body: AppMaxWidth(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, AppLayout.scrollBottomInset(context)),
-          children: [
-            SoftCard(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                body,
-                style: AppFonts.tajawal(fontSize: AppTextSize.lg, height: 1.65, color: AppColors.textPrimary),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/utils/course_subject.dart';
 import '../../../routes/app_routes.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_system_ui.dart';
@@ -63,8 +64,8 @@ class InstructorSubjectInstructorsView extends GetView<InstructorSubjectInstruct
             onRefresh: controller.loadInstructors,
             header: AppHeroHeader(
               title: title,
-              subtitle: 'instructor_subject_subtitle'.tr,
-              badge: count > 0 ? pluralTr('instructor_subject_count', count) : null,
+              subtitle: count > 0 ? pluralTr('private_instructor_count', count) : 'instructor_subject_subtitle'.tr,
+              subject: courseSubjectOf(titleAr: title),
               onBack: Get.back,
             ),
             slivers: [

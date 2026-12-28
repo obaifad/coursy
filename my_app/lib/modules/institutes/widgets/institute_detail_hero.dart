@@ -13,9 +13,10 @@ import '../../../theme/app_fonts.dart';
 import '../../../widgets/app_widgets.dart';
 import '../../../widgets/design_system.dart';
 import '../../../widgets/clipped_text.dart';
+import '../../../widgets/contact_icons.dart';
 
-/// رأس صفحة المعهد: الغلاف كاملاً بلا شيء فوقه (فيه اسم المعهد وشعاره وأرقامه أصلاً)، وتحته ورقة بيضاء
-/// فيها الشعار والاسم والمدينة وعدد الدورات وأزرار التواصل.
+/// رأس صفحة المعهد: الغلاف كاملاً بلا شيء فوق ما كُتب فيه (اسم المعهد وشعاره وأرقامه)، وتلتصق به ورقة بيضاء
+/// فيها الشعار بجانب الاسم والمدينة وعدد الدورات، ثم أزرار التواصل.
 ///
 /// الارتفاع يُحسب من المحتوى نفسه ([expandedHeight]): SliverAppBar يحتاجه قبل البناء.
 class InstituteDetailHero extends StatelessWidget {
@@ -24,13 +25,17 @@ class InstituteDetailHero extends StatelessWidget {
   final InstituteModel institute;
   final int coursesCount;
 
-  static const double logoSize = 64;
+  static const double logoSize = 60;
 
-  /// ما يعلو الورقة من الشعار، والشريط الفارغ تحت الغلاف الذي يقع فيه: فلا يغطي الشعار آخر سطر في الغلاف.
-  static const double _logoRise = 30;
-  static const double _band = 34;
+  /// ما تغطيه زاويتا الورقة من أسفل الغلاف: هامش فارغ فيه (آخر سطر في الأغلفة الحالية ينتهي عند 92% منها).
+  static const double _overlap = 12;
+
+  /// بلا غلاف: مسافة بين زر الرجوع والورقة.
+  static const double _noCoverGap = 12;
+  static const double _sheetTopPadding = 16;
+  static const double _logoGap = 12;
   static const double _side = 16;
-  static const double _badge = 24;
+  static const double _badge = 22;
   static const double _buttonHeight = 46;
 
   static double _scale(BuildContext context) => MediaQuery.textScalerOf(context).scale(1);
@@ -40,65 +45,80 @@ class InstituteDetailHero extends StatelessWidget {
       ? kToolbarHeight
       : math.min(MediaQuery.sizeOf(context).width * 9 / 16, 280);
 
-  static TextStyle get _nameStyle => AppFonts.tajawal(
+  /// أعلى الورقة تحت شريط الحالة.
+  static double _sheetTop(BuildContext context, InstituteModel institute) =>
+      _coverHeight(context, institute) + (institute.resolvedCoverImageUrl == null ? _noCoverGap : -_overlap);
+
+  static TextStyle _nameStyle(double size) => AppFonts.tajawal(
     color: AppColors.textPrimary,
-    fontSize: AppTextSize.xxl,
-    fontWeight: FontWeight.w900,
+    fontSize: size,
+    fontWeight: FontWeight.w800,
     height: 1.35,
   ).copyWith(letterSpacing: 0);
 
-  static double _nameHeight(BuildContext context, InstituteModel institute) {
-    final painter = TextPainter(
-      text: TextSpan(text: institute.name, style: _nameStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 2,
-    )..layout(maxWidth: MediaQuery.sizeOf(context).width - _side * 2 - (institute.isVerified ? _badge : 0));
-    final height = painter.height.ceilToDouble();
-    painter.dispose();
-    return height;
+  /// الاسم بجانب الشعار: سطر واحد ما أمكن (ولو بدرجة خط أصغر)، وإلا سطران بالحجم الكامل.
+  static ({double size, double height}) _nameLayout(BuildContext context, InstituteModel institute) {
+    final maxWidth =
+        MediaQuery.sizeOf(context).width - _side * 2 - logoSize - _logoGap - (institute.isVerified ? _badge : 0);
+    ({int lines, double height}) measure(double size) {
+      final painter = TextPainter(
+        text: TextSpan(text: institute.name, style: _nameStyle(size)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 2,
+      )..layout(maxWidth: maxWidth);
+      final result = (lines: painter.computeLineMetrics().length, height: painter.height.ceilToDouble());
+      painter.dispose();
+      return result;
+    }
+
+    final full = measure(AppTextSize.xl);
+    if (full.lines > 1) {
+      final small = measure(AppTextSize.lg);
+      if (small.lines == 1) return (size: AppTextSize.lg, height: small.height);
+    }
+    return (size: AppTextSize.xl, height: full.height);
   }
+
+  static bool _hasMeta(InstituteModel institute, int coursesCount) =>
+      institute.city.trim().isNotEmpty || coursesCount > 0;
+
+  /// صف الشعار والاسم: الأعلى منهما.
+  static double _identityHeight(BuildContext context, InstituteModel institute) =>
+      math.max(logoSize, _nameLayout(context, institute).height + 4 + _metaHeight(context));
 
   static double _metaHeight(BuildContext context) => 22 * math.max(1, _scale(context));
 
   static double _actionsHeight(BuildContext context) => _buttonHeight * math.max(1, _scale(context) * 0.9);
 
   static double _sheetHeight(BuildContext context, InstituteModel institute) =>
-      logoSize -
-      _logoRise +
-      8 +
-      _nameHeight(context, institute) +
-      4 +
-      _metaHeight(context) +
-      (_actions(institute).isEmpty ? 0 : 12 + _actionsHeight(context)) +
+      _sheetTopPadding +
+      _identityHeight(context, institute) +
+      (_actions(institute).isEmpty ? 0 : 14 + _actionsHeight(context)) +
       14;
 
   /// ارتفاع SliverAppBar الممتد (دون شريط الحالة، وشريط التبويبات فيه).
   static double expandedHeight(BuildContext context, InstituteModel institute) =>
-      _coverHeight(context, institute) + _band + _sheetHeight(context, institute) + AppDetailHero.tabBarHeight;
+      _sheetTop(context, institute) + _sheetHeight(context, institute) + AppDetailHero.tabBarHeight;
 
   /// حين يصل الشعار إلى شريط الأدوات: يصير الشريط أبيض ويظهر الاسم فيه، قبل أن يمرّ محتوى الورقة تحته.
   static double collapseOffset(BuildContext context, InstituteModel institute) =>
-      math.max(8, _coverHeight(context, institute) + _band - _logoRise - kToolbarHeight);
+      math.max(8, _sheetTop(context, institute) + _sheetTopPadding - kToolbarHeight);
 
-  static List<({IconData icon, String label, VoidCallback onTap})> _actions(InstituteModel institute) {
+  static List<({Widget icon, String label, VoidCallback onTap})> _actions(InstituteModel institute) {
     final coords = JsonHelpers.normalizeLatLng(institute.latitude, institute.longitude);
     return [
       if (institute.whatsapp != null)
         (
-          icon: Icons.chat_bubble_outline_rounded,
+          icon: const WhatsAppIcon(),
           label: 'contact_whatsapp'.tr,
           onTap: () => ExternalLauncher.openWhatsApp(institute.whatsapp!),
         ),
       if (institute.phone != null)
-        (
-          icon: Icons.call_outlined,
-          label: 'contact_call'.tr,
-          onTap: () => ExternalLauncher.callOrCopy(institute.phone!),
-        ),
+        (icon: const CallIcon(), label: 'contact_call'.tr, onTap: () => ExternalLauncher.callOrCopy(institute.phone!)),
       if (coords != null)
         (
-          icon: Icons.map_outlined,
+          icon: const Icon(Icons.map_outlined),
           label: 'contact_map'.tr,
           onTap: () => ExternalLauncher.openMaps(lat: coords.lat, lng: coords.lng),
         ),
@@ -110,8 +130,9 @@ class InstituteDetailHero extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     final coverUrl = institute.resolvedCoverImageUrl;
     final coverHeight = _coverHeight(context, institute);
-    final sheetTop = top + coverHeight + _band;
+    final sheetTop = top + _sheetTop(context, institute);
     final actions = _actions(institute);
+    final name = _nameLayout(context, institute);
 
     return Stack(
       children: [
@@ -138,49 +159,66 @@ class InstituteDetailHero extends StatelessWidget {
           child: DecoratedBox(
             decoration: const BoxDecoration(
               color: AppColors.card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
-              boxShadow: [BoxShadow(color: Color(0x14000000), blurRadius: 20, offset: Offset(0, -6))],
+              borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.md)),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(_side, logoSize - _logoRise + 8, _side, 14),
+              padding: const EdgeInsets.fromLTRB(_side, _sheetTopPadding, _side, 14),
               child: Column(
                 children: [
                   SizedBox(
-                    height: _nameHeight(context, institute),
+                    height: _identityHeight(context, institute),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: ClippedText(
-                            institute.name,
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            style: _nameStyle,
+                        _Logo(url: institute.resolvedLogoUrl),
+                        const SizedBox(width: _logoGap),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                height: name.height,
+                                child: Row(
+                                  children: [
+                                    Flexible(
+                                      child: ClippedText(institute.name, maxLines: 2, style: _nameStyle(name.size)),
+                                    ),
+                                    if (institute.isVerified)
+                                      SizedBox(
+                                        width: _badge,
+                                        child: Align(
+                                          alignment: AlignmentDirectional.centerEnd,
+                                          child: Icon(
+                                            Icons.verified_rounded,
+                                            size: 18,
+                                            color: AppColors.primary,
+                                            semanticLabel: 'verified_badge'.tr,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (_hasMeta(institute, coursesCount)) ...[
+                                const SizedBox(height: 4),
+                                SizedBox(
+                                  height: _metaHeight(context),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: _meta(),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                        if (institute.isVerified)
-                          SizedBox(
-                            width: _badge,
-                            child: Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Icon(
-                                Icons.verified_rounded,
-                                size: 18,
-                                color: AppColors.primary,
-                                semanticLabel: 'verified_badge'.tr,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: _metaHeight(context),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: _meta()),
-                  ),
                   if (actions.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     SizedBox(
                       height: _actionsHeight(context),
                       child: Row(
@@ -199,12 +237,6 @@ class InstituteDetailHero extends StatelessWidget {
               ),
             ),
           ),
-        ),
-        Positioned(
-          top: sheetTop - _logoRise,
-          left: 0,
-          right: 0,
-          child: Center(child: _Logo(url: institute.resolvedLogoUrl)),
         ),
       ],
     );
@@ -291,11 +323,11 @@ class _Logo extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      padding: const EdgeInsets.all(5),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: AppCorners.md,
-        boxShadow: const [BoxShadow(color: Color(0x2E1A1A2E), blurRadius: 14, offset: Offset(0, 4))],
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.14)),
       ),
       child: url == null
           ? fallback
@@ -317,7 +349,7 @@ class _Logo extends StatelessWidget {
 class _ActionButton extends StatelessWidget {
   const _ActionButton({required this.icon, required this.label, required this.onTap, required this.primary});
 
-  final IconData icon;
+  final Widget icon;
   final String label;
   final VoidCallback onTap;
   final bool primary;
@@ -341,7 +373,10 @@ class _ActionButton extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 19, color: color),
+                    IconTheme.merge(
+                      data: IconThemeData(size: 19, color: color),
+                      child: icon,
+                    ),
                     const SizedBox(width: 7),
                     Text(
                       label,

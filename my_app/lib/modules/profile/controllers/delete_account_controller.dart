@@ -8,7 +8,7 @@ import '../../../core/data/repositories/auth_repository.dart';
 import '../../../core/navigation/app_navigation.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/session/session_refresh.dart';
-import '../../../theme/app_colors.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../core/utils/app_toast.dart';
 
 class DeleteAccountController extends GetxController {
@@ -74,21 +74,12 @@ class DeleteAccountController extends GetxController {
     await step('reload', SessionRefresh.reloadAsGuest);
   }
 
-  Future<bool> _confirm() async {
-    final confirmed = await Get.dialog<bool>(
-      AlertDialog(
-        title: Text('delete_account_confirm_title'.tr),
-        content: Text('delete_account_confirm_msg'.tr),
-        actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: Text('cancel'.tr)),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 46), backgroundColor: AppColors.danger),
-            onPressed: () => Get.back(result: true),
-            child: Text('delete_account'.tr),
-          ),
-        ],
-      ),
-    );
-    return confirmed == true;
-  }
+  Future<bool> _confirm() => AppDialog.confirm(
+    icon: Icons.person_remove_outlined,
+    tone: AppDialogTone.danger,
+    title: 'delete_account_confirm_title'.tr,
+    message: 'delete_account_confirm_msg'.tr,
+    confirmLabel: 'delete_account'.tr,
+    cancelLabel: 'dialog_back'.tr,
+  );
 }

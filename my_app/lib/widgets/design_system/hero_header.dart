@@ -4,7 +4,7 @@ part of '../design_system.dart';
 /// تدرّج بنفسجي بقاع مدوّر، زر رجوع اختياري، كبسولة عدّاد، عنوان، وسطر فرعي.
 /// صف الكبسولة محجوز دائماً (حتى قبل وصول العدد) فيبقى ارتفاع الهيدر واحداً في كل الصفحات.
 class AppHeroHeader extends StatelessWidget {
-  const AppHeroHeader({super.key, required this.title, this.subtitle, this.badge, this.onBack});
+  const AppHeroHeader({super.key, required this.title, this.subtitle, this.badge, this.onBack, this.subject});
 
   final String title;
   final String? subtitle;
@@ -14,6 +14,9 @@ class AppHeroHeader extends StatelessWidget {
 
   /// إن وُجد يظهر زر رجوع دائري أعلى الهيدر.
   final VoidCallback? onBack;
+
+  /// رأس بلون هذه المادة ورمزها (كصفحة الأستاذ) بدل بنفسجي التطبيق، وبلا مكان محجوز للكبسولة.
+  final CourseSubject? subject;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +30,28 @@ class AppHeroHeader extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.lg)),
         child: DecoratedBox(
           // نفس لون رأس «حسابي» (بلا نقش ولا تعتيم داكن).
-          decoration: const BoxDecoration(gradient: AppGradients.primary),
+          decoration: BoxDecoration(
+            gradient: subject == null ? AppGradients.primary : courseSubjectHeaderGradient(subject!),
+          ),
           child: Stack(
             children: [
+              if (subject != null)
+                PositionedDirectional(
+                  end: -18,
+                  top: 0,
+                  bottom: 0,
+                  child: ExcludeSemantics(
+                    child: Opacity(
+                      opacity: 0.16,
+                      child: Center(
+                        child: SizedBox.square(
+                          dimension: 130,
+                          child: FittedBox(child: CourseSubjectSymbol(subject: subject!)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               SafeArea(
                 bottom: false,
                 child: Padding(
@@ -39,46 +61,35 @@ class AppHeroHeader extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (onBack != null) ...[
-                        IconButton(
-                          tooltip: 'back'.tr,
-                          onPressed: onBack,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                          icon: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
-                          ),
-                        ),
+                        AppBackButton(tooltip: 'back'.tr, onPressed: onBack),
                         SizedBox(height: compact ? 4 : 8),
                       ],
                       // بلا عدد بعد: كبسولة شفافة بنفس الحجم. في جهة النهاية، مقابل بداية العنوان.
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Opacity(
-                          opacity: badge == null ? 0 : 1,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(AppRadius.full),
-                              border: Border.all(color: Colors.white24),
-                            ),
-                            child: Text(
-                              badge ?? ' ',
-                              style: AppFonts.tajawal(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: AppTextSize.xs,
+                      if (subject == null) ...[
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Opacity(
+                            opacity: badge == null ? 0 : 1,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(AppRadius.full),
+                                border: Border.all(color: Colors.white24),
+                              ),
+                              child: Text(
+                                badge ?? ' ',
+                                style: AppFonts.tajawal(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: AppTextSize.xs,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
+                        const SizedBox(height: 8),
+                      ],
                       ClippedText(
                         title,
                         maxLines: 2,
@@ -89,7 +100,7 @@ class AppHeroHeader extends StatelessWidget {
                           height: 1.2,
                         ),
                       ),
-                      if (subtitle != null && !compact) ...[
+                      if (subtitle != null && (!compact || subject != null)) ...[
                         const SizedBox(height: 4),
                         ClippedText(
                           subtitle!,

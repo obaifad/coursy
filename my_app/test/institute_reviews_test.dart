@@ -277,6 +277,7 @@ void main() {
 
     test('editing re-sends and keeps one review', () async {
       final c = await open();
+      c.reviewRating.value = 5;
       await c.submitReview();
       c.startEditingReview();
       expect(c.isEditingReview.value, isTrue);
@@ -294,6 +295,7 @@ void main() {
     test('not eligible: nothing is sent', () async {
       final c = await open();
       c.institute.value = c.institute.value!.copyWith(canReview: false);
+      c.reviewRating.value = 5;
       await c.submitReview();
       expect(reviews.posts, isEmpty);
       expect(toasts, ['institute_review_not_eligible'.tr]);
@@ -312,6 +314,9 @@ void main() {
 
     test('deleting the only institute review drops the rating back to the server value', () async {
       final c = await open(noReviews: true);
+      await c.submitReview();
+      expect(c.institute.value!.myReview, isNull, reason: 'nothing is sent before choosing the stars');
+      c.reviewRating.value = 5;
       await c.submitReview();
       expect(c.institute.value!.rating, 5.0);
 
@@ -338,6 +343,7 @@ void main() {
       WidgetTester tester, {
       required bool loggedIn,
       Map<String, dynamic> extra = const {},
+      bool noReviews = false,
     }) async {
       tester.view.physicalSize = const Size(360, 1600);
       tester.view.devicePixelRatio = 1;
@@ -356,6 +362,10 @@ void main() {
         'course': null,
         'student': {'id': 9, 'name': 'Lina M.'},
       });
+      if (noReviews) {
+        reviews.list.clear();
+        institutes.json.addAll({'reviews_count': 0, 'average_rating': 0, 'rating': 0});
+      }
       Get.routing.args = InstituteModel.fromJson({'id': 56, 'name_ar': 'معهد النخبة'});
       final c = Get.put(InstituteDetailsController(), tag: 'tab');
       await tester.pumpWidget(
@@ -376,14 +386,14 @@ void main() {
 
     testWidgets('the page has a Reviews tab; each review is labelled by type', (tester) async {
       await pump(tester, loggedIn: true);
-      expect(find.byType(ReviewCard), findsNWidgets(2));
+      expect(find.byType(ReviewTile), findsNWidgets(2));
       expect(find.text('review_type_institute'.tr), findsOneWidget);
       expect(find.text('Flutter'), findsOneWidget, reason: 'course reviews show the course');
     });
 
     testWidgets('eligible student without a review sees the stars form, no text field', (tester) async {
       await pump(tester, loggedIn: true);
-      expect(find.text('institute_rate_title'.tr), findsOneWidget);
+      expect(find.text('institute_rate_question'.tr), findsOneWidget);
       expect(find.byType(TextField), findsNothing, reason: 'stars only');
       expect(find.byTooltip('rate_n_of_5'.trParams({'n': '5'})), findsOneWidget);
       expect(find.text('submit_review'.tr), findsOneWidget);
@@ -407,6 +417,40 @@ void main() {
       expect(find.text('submit_review'.tr), findsNothing);
     });
 
+    testWidgets('no reviews: one card; the button opens the courses tab, or login for a guest', (tester) async {
+      await pump(tester, loggedIn: true, noReviews: true, extra: {'can_review': false, 'courses_count': 4});
+      expect(find.text('no_reviews_title'.tr), findsOneWidget);
+      expect(find.text('institute_no_reviews_student'.tr), findsOneWidget);
+      expect(find.text('institute_rate_title'.tr), findsNothing, reason: 'the two old cards are gone');
+      expect(find.text('institute_no_reviews_yet'.tr), findsNothing);
+      await tester.tap(find.text('institute_view_courses'.tr));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(DefaultTabController.of(tester.element(find.byType(TabBarView))).index, 1);
+    });
+
+    testWidgets('no reviews, guest: log in', (tester) async {
+      await pump(tester, loggedIn: false, noReviews: true, extra: {'can_review': false, 'courses_count': 4});
+      expect(find.text('institute_no_reviews_guest'.tr), findsOneWidget);
+      expect(find.text('login'.tr), findsOneWidget);
+      expect(find.text('institute_view_courses'.tr), findsNothing);
+    });
+
+    testWidgets('no reviews and no courses: no button', (tester) async {
+      final c = await pump(tester, loggedIn: true, noReviews: true, extra: {'can_review': false, 'courses_count': 0});
+      // الدورات الوهمية تُحمّل دائماً وترفع العدد.
+      c.courses.clear();
+      c.institute.value = c.institute.value!.copyWith(coursesCount: 0);
+      await tester.pump();
+      expect(find.text('no_reviews_title'.tr), findsOneWidget);
+      expect(find.text('institute_view_courses'.tr), findsNothing);
+    });
+
+    testWidgets('no reviews but eligible: the stars form stays', (tester) async {
+      await pump(tester, loggedIn: true, noReviews: true, extra: {'can_review': true});
+      expect(find.text('submit_review'.tr), findsOneWidget);
+      expect(find.text('no_reviews_title'.tr), findsNothing);
+    });
+
     testWidgets('with a review: shown with edit and delete; edit opens the form filled in', (tester) async {
       final c = await pump(
         tester,
@@ -419,7 +463,7 @@ void main() {
       expect(find.text('تعليقي'), findsNothing, reason: 'stars only');
       expect(find.text('submit_review'.tr), findsNothing);
 
-      await tester.tap(find.text('institute_review_edit'.tr));
+      await tester.tap(find.byTooltip('institute_review_edit'.tr));
       await tester.pump();
       expect(c.reviewRating.value, 3, reason: 'the form starts from the saved stars');
       expect(find.text('institute_review_save'.tr), findsOneWidget);
@@ -455,7 +499,7 @@ void main() {
       expect(find.text('submit_review'.tr), findsOneWidget, reason: 'the form is there');
       expect(find.byType(TextField), findsNothing);
       expect(find.textContaining('دورة ممتازة جداً'), findsNothing, reason: 'sample review comment is hidden');
-      expect(find.byType(ReviewCard), findsWidgets);
+      expect(find.byType(ReviewTile), findsWidgets);
     });
   });
 }

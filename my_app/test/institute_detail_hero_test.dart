@@ -74,8 +74,24 @@ void main() {
         find.byWidgetPredicate((w) => w is AppNetworkImage && w.url == cover && w.fit == BoxFit.contain),
       );
       final logo = tester.getRect(find.byWidgetPredicate((w) => w is AppNetworkImage && w.url.endsWith('logo.png')));
+      final name = tester.getRect(find.text('معهد اليمان للعلوم واللغات'));
       expect(logo.top, greaterThanOrEqualTo(image.bottom));
-      expect(tester.getRect(find.text('معهد اليمان للعلوم واللغات')).top, greaterThan(logo.bottom));
+      // الشعار ملاصق للغلاف وبجانب الاسم: كان بينهما شريط فارغ والشعار معلّقاً فيه.
+      expect(logo.top - image.bottom, lessThan(12));
+      expect(name.right, lessThan(logo.left));
+      expect(name.top, lessThan(logo.bottom));
+      // الورقة لا تصل إلى آخر سطر مكتوب في الأغلفة (92% من ارتفاعها).
+      final sheet = tester.getRect(
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).color == AppColors.card,
+            )
+            .first,
+      );
+      expect(sheet.top, greaterThan(image.top + image.height * 0.92));
     });
   }
 

@@ -82,10 +82,14 @@ void main() {
       Get.put(BookingController());
       await _pump(tester, const CourseBookingView());
 
-      expect(find.text('confirm_booking'.tr), findsOneWidget, reason: 'the page is shown');
+      expect(find.text('confirm_booking'.tr), findsNWidgets(2), reason: 'the page is shown: title and button');
       expect(find.byIcon(Icons.schedule_rounded), findsNothing);
       expect(find.text('—'), findsNothing);
-      expect(find.byIcon(Icons.bar_chart_rounded), findsOneWidget, reason: 'the level chip stays');
+      expect(
+        find.byIcon(Icons.bar_chart_rounded),
+        findsOneWidget,
+        reason: 'the level is shown when the sessions are unknown',
+      );
       await _dispose(tester);
     });
   }

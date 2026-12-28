@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import './app_fonts.dart';
+import '../widgets/design_system.dart';
 import 'app_colors.dart';
 import 'app_system_ui.dart';
 
@@ -79,6 +80,7 @@ class AppTheme {
         // أيقونات داكنة لكل AppBar — الشفاف منها (تعديل الملف الشخصي) كان يُحسب داكناً فتظهر الأيقونات بيضاء.
         systemOverlayStyle: AppSystemUi.darkIcons,
       ),
+      actionIconTheme: ActionIconThemeData(backButtonIconBuilder: (_) => const AppBackCircle()),
       // نصف القطر واللون هنا يطابقان SoftCard (design_system.dart) لضمان
       // أن أي استخدام مستقبلي لـ Card() لا يبدو مختلفًا عن باقي كروت التطبيق.
       cardTheme: CardThemeData(

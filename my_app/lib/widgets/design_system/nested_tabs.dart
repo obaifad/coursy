@@ -88,9 +88,12 @@ class AppHeaderSnap extends StatelessWidget {
 /// نصف مطويّ. هذه المسافة تكمّل مدى التمرير حتى [collapseExtent] بالضبط — فقط حين يتمرّر المحتوى أصلاً
 /// (القصير لا يتمرّر ولا يُضاف له شيء) — فيستطيع [AppHeaderSnap] إكمال الطيّ.
 class AppCollapseRunway extends StatelessWidget {
-  const AppCollapseRunway({super.key, required this.collapseExtent});
+  const AppCollapseRunway({super.key, required this.collapseExtent, this.heldOffset});
 
   final double collapseExtent;
+
+  /// موضع تمرير يبقى بلوغه ممكناً مهما قصر المحتوى (تبديل تبويب والرأس مطويّ).
+  final double? heldOffset;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +102,8 @@ class AppCollapseRunway extends StatelessWidget {
         final content = constraints.precedingScrollExtent;
         final viewport = constraints.viewportMainAxisExtent;
         final missing = content > viewport ? viewport + collapseExtent - content : 0.0;
-        return SliverToBoxAdapter(child: SizedBox(height: missing.clamp(0.0, collapseExtent)));
+        final held = heldOffset == null ? 0.0 : viewport + heldOffset! - content;
+        return SliverToBoxAdapter(child: SizedBox(height: math.max(held, missing.clamp(0.0, collapseExtent))));
       },
     );
   }

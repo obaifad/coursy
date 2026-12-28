@@ -59,6 +59,18 @@ abstract final class AppNavigation {
     goToRoot(tab: 2);
   }
 
+  /// «زيارة كضيف» في الدخول والتسجيل: يعود إلى الصفحة التي كان يتصفّحها قبلهما (دورة، معهد…)، وإن لم يكن تحتهما
+  /// شيء (أول فتح للتطبيق) فإلى الرئيسية.
+  static void leaveAuthAsGuest() {
+    var found = false;
+    Get.until((route) {
+      found = !const {AppRoutes.login, AppRoutes.register, AppRoutes.forgotPassword}.contains(route.settings.name);
+      return found || route.isFirst;
+    });
+    if (!found) return enterAsGuest();
+    if (Get.isRegistered<TokenStorage>()) unawaited(Get.find<TokenStorage>().rememberGuest());
+  }
+
   /// هل يفتح الإقلاع الرئيسية (مسجّل، أو ضيف اختار التصفّح من قبل) أم شاشة الدخول؟
   static bool get opensHomeAtLaunch {
     final storage = Get.find<TokenStorage>();

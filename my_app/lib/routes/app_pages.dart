@@ -15,7 +15,6 @@ import '../modules/profile/views/change_password_view.dart';
 import '../modules/courses/controllers/course_details_controller.dart';
 import '../modules/courses/controllers/booking_controller.dart';
 import '../modules/courses/controllers/category_courses_controller.dart';
-import '../modules/courses/controllers/instructor_courses_controller.dart';
 import '../modules/instructors/controllers/instructor_details_controller.dart';
 import '../modules/instructors/controllers/instructor_subject_instructors_controller.dart';
 import '../modules/instructors/controllers/private_instructors_controller.dart';
@@ -24,7 +23,6 @@ import '../modules/instructors/views/instructor_subject_instructors_view.dart';
 import '../modules/instructors/views/private_instructors_view.dart';
 import '../modules/courses/views/booking_view.dart';
 import '../modules/courses/views/category_courses_view.dart';
-import '../modules/courses/views/instructor_courses_view.dart';
 import '../modules/courses/views/course_details_view.dart';
 import '../modules/institutes/controllers/city_details_controller.dart';
 import '../modules/institutes/views/city_details_view.dart';
@@ -104,11 +102,6 @@ class AppPages {
       name: AppRoutes.categoryCourses,
       page: () => const CategoryCoursesView(),
       binding: BindingsBuilder(() => Get.lazyPut<CategoryCoursesController>(() => CategoryCoursesController())),
-    ),
-    GetPage(
-      name: AppRoutes.instructorCourses,
-      page: () => const InstructorCoursesView(),
-      binding: BindingsBuilder(() => Get.lazyPut<InstructorCoursesController>(() => InstructorCoursesController())),
     ),
     GetPage(
       name: AppRoutes.privateInstructors,

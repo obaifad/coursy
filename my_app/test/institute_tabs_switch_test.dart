@@ -141,8 +141,7 @@ void main() {
       FakeApi.gate = Completer<void>();
       await tester.tap(chip(1));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(InstituteListCard), findsNothing, reason: 'the previous city stayed on screen');
-      expect(find.byType(AppSliverRowListSkeleton), findsOneWidget);
+      expect(find.byType(AppSliverInstituteListSkeleton), findsOneWidget, reason: 'the previous city stayed on screen');
       expect(c.displayCount, 0, reason: 'the badge kept the previous count');
       FakeApi.gate!.complete();
       FakeApi.gate = null;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:my_app/core/locale/plural.dart';
 import 'package:my_app/modules/courses/controllers/course_details_controller.dart';
 import 'package:my_app/modules/courses/views/course_details_view.dart';
 import 'package:my_app/modules/payment/controllers/payment_controller.dart';
@@ -154,37 +155,28 @@ void main() {
     });
 
     for (final locale in ['ar', 'en']) {
-      testWidgets('course row card on a 360 phone: the duration is shown whole, in its short form ($locale)', (
-        tester,
-      ) async {
+      testWidgets('course list card on a 360 phone: the hours or sessions are shown whole ($locale)', (tester) async {
         Get.locale = Locale(locale);
         await registerFakes(loggedIn: true, locale: locale);
-        final semantics = tester.ensureSemantics();
         final courses = sampleCourses();
         await pumpIn(
           tester,
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              for (final i in [0, 1, 3]) CourseRowCard(course: courses[i]),
+              for (final i in [0, 1, 3]) CourseListCard(course: courses[i]),
             ],
           ),
           locale: locale,
         );
-        final expected = locale == 'ar' ? ['120 س', '16 ج', '40 س'] : ['120 h', '16 sess', '40 h'];
+        final expected = [pluralTr('hours_unit', 120), pluralTr('sessions_unit', 16), pluralTr('hours_unit', 40)];
         for (final text in expected) {
           expect(tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines, isFalse, reason: text);
         }
-        // قارئ الشاشة يسمع المدة كاملة (ضمن وصف البطاقة المدموج).
-        for (final i in [0, 1, 3]) {
-          final full = courses[i].duration;
-          expect(find.bySemanticsLabel(RegExp(RegExp.escape(full))), findsOneWidget, reason: full);
-        }
-        semantics.dispose();
       });
     }
 
-    testWidgets('payment summary: the title stays on one line (the status moves under it when needed)', (tester) async {
+    testWidgets('payment: the status stays on one line under the amount', (tester) async {
       Get.locale = const Locale('en');
       await registerFakes(loggedIn: true, locale: 'en');
       fakePaymentJson = {
@@ -202,8 +194,8 @@ void main() {
       Get.put(PaymentController(enrollmentId: 42));
       await pumpIn(tester, const PaymentView());
       await tester.pump(const Duration(milliseconds: 600));
-      expect(linesOf(tester, 'Payment summary'), 1);
-      expect(find.text('Partially paid'), findsOneWidget);
+      expect(linesOf(tester, 'Partially paid'), 1);
+      expect(find.text('950,000 SYP'), findsOneWidget, reason: 'what is still to pay');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
     });
